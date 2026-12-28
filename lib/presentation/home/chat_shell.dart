@@ -1,8 +1,6 @@
 // ============================================================
 // presentation/home/chat_shell.dart
-// Responsive pure chat experience for math students
-// Web  → permanent sidebar history
-// Mobile → drawer history
+// Responsive pure chat – Grok-inspired sidebar + drawer
 // ============================================================
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -39,7 +37,6 @@ class _ChatShellState extends ConsumerState<ChatShell> {
 
   void _startNewChat() {
     ref.read(chatMessagesProvider.notifier).clearSession();
-    // Force rebuild of ChatScreen with empty state
     setState(() {});
   }
 
@@ -49,18 +46,18 @@ class _ChatShellState extends ConsumerState<ChatShell> {
 
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: AppColors.cream,
-      // Mobile drawer
-      drawer: isWide ? null : _HistoryDrawer(
-        onNewChat: _startNewChat,
-        onLogout: _logout,
-        email: widget.email,
-        student: widget.studentProfile,
-        teacher: widget.teacherProfile,
-      ),
+      backgroundColor: const Color(0xFFF7F7F8),
+      drawer: isWide
+          ? null
+          : _HistoryDrawer(
+              onNewChat: _startNewChat,
+              onLogout: _logout,
+              email: widget.email,
+              student: widget.studentProfile,
+              teacher: widget.teacherProfile,
+            ),
       body: Row(
         children: [
-          // ── Web sidebar ──────────────────────────────────
           if (isWide)
             _HistorySidebar(
               onNewChat: _startNewChat,
@@ -69,8 +66,6 @@ class _ChatShellState extends ConsumerState<ChatShell> {
               student: widget.studentProfile,
               teacher: widget.teacherProfile,
             ),
-
-          // ── Main chat area ───────────────────────────────
           Expanded(
             child: ChatScreen(
               studentProfile: widget.studentProfile,
@@ -83,7 +78,7 @@ class _ChatShellState extends ConsumerState<ChatShell> {
   }
 }
 
-// ─── SIDEBAR (Web) ───────────────────────────────────────────
+// ─── SIDEBAR (Web) – Grok style ──────────────────────────────
 
 class _HistorySidebar extends StatelessWidget {
   final VoidCallback onNewChat;
@@ -105,34 +100,36 @@ class _HistorySidebar extends StatelessWidget {
     final name = student?.prenom ?? teacher?.prenom ?? 'Utilisateur';
 
     return Container(
-      width: 280,
+      width: 260,
       decoration: const BoxDecoration(
-        color: AppColors.white,
-        border: Border(right: BorderSide(color: AppColors.divider)),
+        color: Colors.white,
+        border: Border(right: BorderSide(color: Color(0xFFEEEEEE))),
       ),
       child: Column(
         children: [
-          // Header
+          // Search / header
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+            padding: const EdgeInsets.fromLTRB(14, 16, 14, 8),
             child: Row(
               children: [
-                Container(
-                  width: 36, height: 36,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(Icons.auto_awesome, color: Colors.white, size: 18),
-                ),
-                const SizedBox(width: 10),
-                const Expanded(
-                  child: Text(
-                    'ExaLab',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
+                Expanded(
+                  child: Container(
+                    height: 38,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF5F5F5),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.search, size: 18, color: Color(0xFF888888)),
+                        SizedBox(width: 8),
+                        Text(
+                          'Rechercher…',
+                          style: TextStyle(
+                              color: Color(0xFF888888), fontSize: 14),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -140,100 +137,87 @@ class _HistorySidebar extends StatelessWidget {
             ),
           ),
 
-          // New chat button
+          // New chat
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: SizedBox(
               width: double.infinity,
-              child: ElevatedButton.icon(
+              child: TextButton.icon(
                 onPressed: onNewChat,
-                icon: const Icon(Icons.add_rounded, size: 20),
+                icon: const Icon(Icons.edit_square, size: 18),
                 label: const Text('Nouvelle conversation'),
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.textPrimary,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  alignment: Alignment.centerLeft,
                 ),
               ),
             ),
           ),
 
-          const Divider(height: 1),
+          const Divider(height: 1, color: Color(0xFFEEEEEE)),
 
-          // History list (placeholder for now – RAG later)
+          // History
           Expanded(
             child: ListView(
               padding: const EdgeInsets.symmetric(vertical: 8),
               children: [
                 const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  padding: EdgeInsets.fromLTRB(16, 8, 16, 6),
                   child: Text(
                     'Conversations',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.textSecondary,
-                      letterSpacing: 0.5,
+                      color: Color(0xFF888888),
+                      letterSpacing: 0.3,
                     ),
                   ),
                 ),
                 _HistoryItem(
                   title: 'Conversation actuelle',
-                  subtitle: 'En cours',
                   isActive: true,
                   onTap: () {},
                 ),
-                // Future: load real sessions from chatSessionsProvider
+                // Future RAG sessions will appear here
               ],
             ),
           ),
 
-          // User footer
-          const Divider(height: 1),
+          // User
+          const Divider(height: 1, color: Color(0xFFEEEEEE)),
           Padding(
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
                 CircleAvatar(
-                  radius: 18,
+                  radius: 16,
                   backgroundColor: AppColors.primarySurface,
                   child: Text(
                     name.isNotEmpty ? name[0].toUpperCase() : 'U',
                     style: const TextStyle(
                       color: AppColors.primary,
                       fontWeight: FontWeight.w700,
+                      fontSize: 13,
                     ),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      Text(
-                        email,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
+                  child: Text(
+                    name,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13.5,
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.logout_rounded, size: 20),
+                  icon: const Icon(Icons.logout_rounded, size: 18),
                   tooltip: 'Déconnexion',
                   onPressed: onLogout,
+                  visualDensity: VisualDensity.compact,
                 ),
               ],
             ),
@@ -266,93 +250,98 @@ class _HistoryDrawer extends StatelessWidget {
     final name = student?.prenom ?? teacher?.prenom ?? 'Utilisateur';
 
     return Drawer(
-      backgroundColor: AppColors.white,
+      backgroundColor: Colors.white,
       child: SafeArea(
         child: Column(
           children: [
-            // Header
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
               child: Row(
                 children: [
                   Container(
-                    width: 40, height: 40,
+                    width: 36,
+                    height: 36,
                     decoration: BoxDecoration(
                       color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.auto_awesome, color: Colors.white, size: 22),
+                    child: const Icon(Icons.auto_awesome,
+                        color: Colors.white, size: 18),
                   ),
                   const SizedBox(width: 12),
                   const Text(
                     'ExaLab',
                     style: TextStyle(
-                      fontSize: 20,
+                      fontSize: 18,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ],
               ),
             ),
-
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               child: SizedBox(
                 width: double.infinity,
-                child: ElevatedButton.icon(
+                child: TextButton.icon(
                   onPressed: () {
                     Navigator.pop(context);
                     onNewChat();
                   },
-                  icon: const Icon(Icons.add_rounded),
+                  icon: const Icon(Icons.edit_square, size: 18),
                   label: const Text('Nouvelle conversation'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.textPrimary,
+                    alignment: Alignment.centerLeft,
+                  ),
                 ),
               ),
             ),
-
-            const Divider(),
-
+            const Divider(height: 1),
             Expanded(
               child: ListView(
                 children: [
                   const Padding(
-                    padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
+                    padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
                     child: Text(
                       'Conversations',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textSecondary,
+                        color: Color(0xFF888888),
                       ),
                     ),
                   ),
                   _HistoryItem(
                     title: 'Conversation actuelle',
-                    subtitle: 'En cours',
                     isActive: true,
                     onTap: () => Navigator.pop(context),
                   ),
                 ],
               ),
             ),
-
-            const Divider(),
+            const Divider(height: 1),
             ListTile(
               leading: CircleAvatar(
+                radius: 16,
                 backgroundColor: AppColors.primarySurface,
                 child: Text(
                   name.isNotEmpty ? name[0].toUpperCase() : 'U',
-                  style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700),
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
                 ),
               ),
-              title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text(email, style: const TextStyle(fontSize: 12)),
+              title: Text(name,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w600, fontSize: 14)),
               trailing: IconButton(
-                icon: const Icon(Icons.logout_rounded),
+                icon: const Icon(Icons.logout_rounded, size: 18),
                 onPressed: onLogout,
               ),
             ),
-            const SizedBox(height: 8),
           ],
         ),
       ),
@@ -364,43 +353,40 @@ class _HistoryDrawer extends StatelessWidget {
 
 class _HistoryItem extends StatelessWidget {
   final String title;
-  final String subtitle;
   final bool isActive;
   final VoidCallback onTap;
 
   const _HistoryItem({
     required this.title,
-    required this.subtitle,
     this.isActive = false,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      onTap: onTap,
-      selected: isActive,
-      selectedTileColor: AppColors.primarySurface.withOpacity(0.5),
-      leading: Icon(
-        Icons.chat_bubble_outline_rounded,
-        color: isActive ? AppColors.primary : AppColors.grey400,
-        size: 22,
-      ),
-      title: Text(
-        title,
-        style: TextStyle(
-          fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
-          fontSize: 14,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      child: Material(
+        color: isActive ? const Color(0xFFF0F0F0) : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            child: Text(
+              title,
+              style: TextStyle(
+                fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+                fontSize: 14,
+                color: AppColors.textPrimary,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
       ),
-      subtitle: Text(
-        subtitle,
-        style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-      ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
     );
   }
 }

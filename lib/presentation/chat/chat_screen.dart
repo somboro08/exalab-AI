@@ -1,6 +1,7 @@
 // ============================================================
 // presentation/chat/chat_screen.dart
-// Grok-inspired chat UI for ExaLab (math AI mentor)
+// Grok-inspired chat + full Markdown (tables, links, colors)
+// Streaming + responsive web & mobile
 // ============================================================
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -11,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_markdown_latex/flutter_markdown_latex.dart';
 import 'package:markdown/markdown.dart' as md;
+import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/constants/app_colors.dart';
 import '../../data/models/models.dart';
@@ -145,7 +147,7 @@ Pose-moi une question ou envoie une photo d’exercice.''',
     ref.listen(chatMessagesProvider, (_, __) => _scrollToBottom());
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F7F8), // Grok-like light bg
+      backgroundColor: const Color(0xFFF7F7F8),
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
@@ -210,19 +212,22 @@ Pose-moi une question ou envoie une photo d’exercice.''',
           Expanded(
             child: ListView.builder(
               controller: _scrollController,
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+              padding: EdgeInsets.symmetric(
+                horizontal: isWide ? 24 : 12,
+                vertical: 12,
+              ),
               itemCount: messages.length,
               itemBuilder: (ctx, i) {
                 final msg = messages[i];
                 return _ChatBubble(
                   message: msg,
                   key: ValueKey(msg.id),
+                  isWide: isWide,
                 );
               },
             ),
           ),
 
-          // Attached files
           if (_attachedFiles.isNotEmpty)
             Container(
               height: 56,
@@ -269,7 +274,6 @@ Pose-moi une question ou envoie une photo d’exercice.''',
               ),
             ),
 
-          // Input bar – Grok style
           _GrokInputBar(
             controller: _inputController,
             isLoading: isLoading,
@@ -283,12 +287,17 @@ Pose-moi une question ou envoie une photo d’exercice.''',
   }
 }
 
-// ─── Chat Bubble (Grok-inspired) ─────────────────────────────
+// ─── Chat Bubble ─────────────────────────────────────────────
 
 class _ChatBubble extends StatelessWidget {
   final ChatMessage message;
+  final bool isWide;
 
-  const _ChatBubble({super.key, required this.message});
+  const _ChatBubble({
+    super.key,
+    required this.message,
+    this.isWide = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -304,14 +313,16 @@ class _ChatBubble extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(
         bottom: 14,
-        left: isUser ? 40 : 0,
-        right: isUser ? 0 : 40,
+        left: isUser ? (isWide ? 80 : 40) : 0,
+        right: isUser ? 0 : (isWide ? 80 : 40),
       ),
       child: Align(
         alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
         child: Container(
           constraints: BoxConstraints(
-            maxWidth: MediaQuery.of(context).size.width * 0.86,
+            maxWidth: isWide
+                ? 720
+                : MediaQuery.of(context).size.width * 0.86,
           ),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
@@ -343,47 +354,68 @@ class _MessageContent extends StatelessWidget {
 
   const _MessageContent({required this.message, required this.isUser});
 
+  Future<void> _onTapLink(String text, String? href, String title) async {
+    if (href == null) return;
+    final uri = Uri.tryParse(href);
+    if (uri != null && await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final textColor = isUser ? Colors.white : AppColors.textPrimary;
+    final linkColor = isUser ? Colors.white : AppColors.primary;
+
     return MarkdownBody(
       data: message.content,
       selectable: true,
+      onTapLink: _onTapLink,
       builders: {
         'latex': LatexElementBuilder(
           textStyle: TextStyle(
-            color: isUser ? Colors.white : AppColors.textPrimary,
+            color: textColor,
             fontWeight: FontWeight.w500,
             fontSize: 15.5,
           ),
         ),
       },
       extensionSet: md.ExtensionSet(
-        [...md.ExtensionSet.gitHubFlavored.blockSyntaxes, LatexBlockSyntax()],
+        [
+          ...md.ExtensionSet.gitHubFlavored.blockSyntaxes,
+          LatexBlockSyntax(),
+          const md.TableSyntax(),
+        ],
         [
           md.EmojiSyntax(),
           ...md.ExtensionSet.gitHubFlavored.inlineSyntaxes,
-          LatexInlineSyntax()
+          LatexInlineSyntax(),
         ],
       ),
       styleSheet: MarkdownStyleSheet(
         p: TextStyle(
-          color: isUser ? Colors.white : AppColors.textPrimary,
+          color: textColor,
           fontSize: 15.5,
           height: 1.55,
         ),
         strong: TextStyle(
-          color: isUser ? Colors.white : AppColors.textPrimary,
+          color: textColor,
           fontWeight: FontWeight.w700,
           fontSize: 15.5,
         ),
         em: TextStyle(
-          color: isUser ? Colors.white : AppColors.textPrimary,
+          color: textColor,
           fontStyle: FontStyle.italic,
           fontSize: 15.5,
         ),
         listBullet: TextStyle(
-          color: isUser ? Colors.white : AppColors.textPrimary,
+          color: textColor,
           fontSize: 15.5,
+        ),
+        a: TextStyle(
+          color: linkColor,
+          decoration: TextDecoration.underline,
+          fontWeight: FontWeight.w500,
         ),
         code: TextStyle(
           backgroundColor: isUser ? Colors.white24 : const Color(0xFFF0F0F0),
@@ -407,26 +439,43 @@ class _MessageContent extends StatelessWidget {
           ),
         ),
         h1: TextStyle(
-          color: isUser ? Colors.white : AppColors.textPrimary,
+          color: textColor,
           fontSize: 19,
           fontWeight: FontWeight.w700,
         ),
         h2: TextStyle(
-          color: isUser ? Colors.white : AppColors.textPrimary,
+          color: textColor,
           fontSize: 17,
           fontWeight: FontWeight.w600,
         ),
         h3: TextStyle(
-          color: isUser ? Colors.white : AppColors.textPrimary,
+          color: textColor,
           fontSize: 16,
           fontWeight: FontWeight.w600,
         ),
+        // Tables
+        tableHead: TextStyle(
+          color: textColor,
+          fontWeight: FontWeight.w700,
+          fontSize: 14.5,
+        ),
+        tableBody: TextStyle(
+          color: textColor,
+          fontSize: 14.5,
+        ),
+        tableBorder: TableBorder.all(
+          color: isUser ? Colors.white38 : AppColors.divider,
+          width: 1,
+        ),
+        tableHeadAlign: TextAlign.left,
+        tableCellsPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        tableColumnWidth: const IntrinsicColumnWidth(),
       ),
     );
   }
 }
 
-// ─── Thinking indicator (Grok-style steps) ───────────────────
+// ─── Thinking indicator ──────────────────────────────────────
 
 class _ThinkingIndicator extends StatefulWidget {
   const _ThinkingIndicator();
@@ -492,14 +541,12 @@ class _ThinkingIndicatorState extends State<_ThinkingIndicator> {
               const SizedBox(width: 10),
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 350),
-                transitionBuilder: (child, anim) => FadeTransition(
-                  opacity: anim,
-                  child: child,
-                ),
+                transitionBuilder: (child, anim) =>
+                    FadeTransition(opacity: anim, child: child),
                 child: Text(
                   _steps[_step],
                   key: ValueKey(_step),
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 14,
                     color: AppColors.textSecondary,
                     fontWeight: FontWeight.w500,
@@ -514,7 +561,7 @@ class _ThinkingIndicatorState extends State<_ThinkingIndicator> {
   }
 }
 
-// ─── Input bar (Grok-inspired) ───────────────────────────────
+// ─── Input bar ───────────────────────────────────────────────
 
 class _GrokInputBar extends StatelessWidget {
   final TextEditingController controller;
@@ -547,7 +594,6 @@ class _GrokInputBar extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          // + button
           GestureDetector(
             onTap: () {
               showModalBottomSheet(
@@ -592,8 +638,6 @@ class _GrokInputBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-
-          // Text field
           Expanded(
             child: Container(
               constraints: const BoxConstraints(maxHeight: 140),
@@ -609,7 +653,8 @@ class _GrokInputBar extends StatelessWidget {
                 style: const TextStyle(fontSize: 15.5, height: 1.4),
                 decoration: const InputDecoration(
                   hintText: 'Posez une question…',
-                  hintStyle: TextStyle(color: Color(0xFF999999), fontSize: 15.5),
+                  hintStyle:
+                      TextStyle(color: Color(0xFF999999), fontSize: 15.5),
                   border: InputBorder.none,
                   contentPadding:
                       EdgeInsets.symmetric(horizontal: 16, vertical: 11),
@@ -619,8 +664,6 @@ class _GrokInputBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-
-          // Send / Stop button
           GestureDetector(
             onTap: isLoading ? null : onSend,
             child: AnimatedContainer(

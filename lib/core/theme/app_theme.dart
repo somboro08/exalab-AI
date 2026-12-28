@@ -22,40 +22,41 @@ class AppTheme {
       scaffoldBackgroundColor: AppColors.cream,
       textTheme: GoogleFonts.dmSansTextTheme().copyWith(
         displayLarge: GoogleFonts.dmSans(
-          fontSize: 32, fontWeight: FontWeight.w700, color: AppColors.textPrimary, height: 1.2,
+          fontSize: 34, fontWeight: FontWeight.w700, color: AppColors.textPrimary, height: 1.2,
         ),
         displayMedium: GoogleFonts.dmSans(
-          fontSize: 26, fontWeight: FontWeight.w700, color: AppColors.textPrimary, height: 1.3,
+          fontSize: 28, fontWeight: FontWeight.w700, color: AppColors.textPrimary, height: 1.3,
         ),
         headlineLarge: GoogleFonts.dmSans(
-          fontSize: 22, fontWeight: FontWeight.w600, color: AppColors.textPrimary, height: 1.3,
+          fontSize: 24, fontWeight: FontWeight.w600, color: AppColors.textPrimary, height: 1.3,
         ),
         headlineMedium: GoogleFonts.dmSans(
-          fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.textPrimary,
+          fontSize: 20, fontWeight: FontWeight.w600, color: AppColors.textPrimary,
         ),
         titleLarge: GoogleFonts.dmSans(
-          fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.textPrimary,
+          fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.textPrimary,
         ),
         titleMedium: GoogleFonts.dmSans(
-          fontSize: 14, fontWeight: FontWeight.w500, color: AppColors.textPrimary,
+          fontSize: 16, fontWeight: FontWeight.w500, color: AppColors.textPrimary,
         ),
+        // Chat body text - significantly larger & more airy
         bodyLarge: GoogleFonts.dmSans(
-          fontSize: 15, fontWeight: FontWeight.w400, color: AppColors.textPrimary, height: 1.6,
+          fontSize: 17, fontWeight: FontWeight.w400, color: AppColors.textPrimary, height: 1.65,
         ),
         bodyMedium: GoogleFonts.dmSans(
-          fontSize: 14, fontWeight: FontWeight.w400, color: AppColors.textPrimary, height: 1.5,
+          fontSize: 16, fontWeight: FontWeight.w400, color: AppColors.textPrimary, height: 1.6,
         ),
         bodySmall: GoogleFonts.dmSans(
-          fontSize: 12, fontWeight: FontWeight.w400, color: AppColors.textSecondary,
+          fontSize: 13, fontWeight: FontWeight.w400, color: AppColors.textSecondary,
         ),
         labelLarge: GoogleFonts.dmSans(
-          fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 0.2,
+          fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: 0.2,
         ),
         labelMedium: GoogleFonts.dmSans(
-          fontSize: 12, fontWeight: FontWeight.w500, letterSpacing: 0.2,
+          fontSize: 13, fontWeight: FontWeight.w500, letterSpacing: 0.2,
         ),
         labelSmall: GoogleFonts.dmSans(
-          fontSize: 11, fontWeight: FontWeight.w500, letterSpacing: 0.3,
+          fontSize: 12, fontWeight: FontWeight.w500, letterSpacing: 0.3,
         ),
       ),
       appBarTheme: AppBarTheme(
@@ -69,9 +70,9 @@ class AppTheme {
           statusBarIconBrightness: Brightness.dark,
         ),
         titleTextStyle: GoogleFonts.dmSans(
-          fontSize: 17, fontWeight: FontWeight.w600, color: AppColors.textPrimary,
+          fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.textPrimary,
         ),
-        iconTheme: const IconThemeData(color: AppColors.textPrimary, size: 22),
+        iconTheme: const IconThemeData(color: AppColors.textPrimary, size: 26),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
@@ -118,7 +119,7 @@ class AppTheme {
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: AppColors.error),
         ),
-        hintStyle: GoogleFonts.dmSans(color: AppColors.textDisabled, fontSize: 14),
+        hintStyle: GoogleFonts.dmSans(color: AppColors.textDisabled, fontSize: 15),
         labelStyle: GoogleFonts.dmSans(color: AppColors.textSecondary, fontSize: 14),
       ),
       cardTheme: CardThemeData(
@@ -133,7 +134,7 @@ class AppTheme {
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.grey100,
         selectedColor: AppColors.primarySurface,
-        labelStyle: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w500),
+        labelStyle: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w500),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         side: BorderSide.none,

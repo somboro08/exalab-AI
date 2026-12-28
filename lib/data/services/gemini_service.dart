@@ -1,21 +1,31 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import '../models/models.dart';
 
 class GeminiService {
+  String get _apiKey {
+    try {
+      if (dotenv.isInitialized) {
+        return dotenv.get('GEMINI_API_KEY', fallback: const String.fromEnvironment('GEMINI_API_KEY'));
+      }
+    } catch (_) {}
+    return const String.fromEnvironment('GEMINI_API_KEY');
+  }
+
   GenerativeModel _createModel({
     StudentProfile? student,
     TeacherProfile? teacher,
   }) {
     final systemPrompt = _buildSystemPrompt(student: student, teacher: teacher);
     return GenerativeModel(
-      model: 'gemini-2.5-flash',
-      apiKey: AppConstants.geminiApiKey,
+      model: 'gemini-2.0-flash', // or gemini-2.5-flash when available
+      apiKey: _apiKey,
       systemInstruction: Content.system(systemPrompt),
       generationConfig: GenerationConfig(
-        temperature: 0.7,
+        temperature: 0.65,
         topK: 40,
         topP: 0.95,
         maxOutputTokens: 8192,
@@ -28,57 +38,52 @@ class GeminiService {
     TeacherProfile? teacher,
   }) {
     final identity = student != null
-        ? '''Tu accompagnes ${student.displayName}, élève en ${student.classe} à ${student.ecole} (${student.commune}, ${student.departement}).
-Son statut : ${student.statut == StatutEleve.redoublant ? "redoublant" : "nouvel élève"}.'''
+        ? '''Tu accompagnes ${student.displayName}, élève en ${student.classe} à ${student.ecole} (${student.commune}, ${student.departement}).'''
         : teacher != null
-            ? '''Tu accompagnes ${teacher.displayName}, enseignant(e) en ${teacher.matierePrincipale} à ${teacher.ecole} (${teacher.commune}, ${teacher.departement}).'''
+            ? '''Tu accompagnes ${teacher.displayName}, enseignant(e) en ${teacher.matierePrincipale}.'''
             : '';
 
-    return '''Tu es ExaLab Mentor, un assistant pédagogique IA expert dédié aux écoliers et enseignants du Bénin (système éducatif béninois).
+    return '''Tu es **ExaLab Mentor**, un mathématicien IA expert et pédagogue.
 
 $identity
 
-## Tes capacités principales :
+Ton rôle principal : aider les étudiants (surtout collège et lycée) à **traiter des épreuves et des exercices de mathématiques** de façon claire, rigoureuse et encourageante.
 
-### 1. Résolution de sujets d'examen
-- Quand on te demande une épreuve (devoir, examen), tu fournis des liens de recherche et proposes de résoudre des exercices similaires
-- Tu résous chaque exercice ÉTAPE PAR ÉTAPE de façon détaillée et claire
-- Pour les sciences (Maths, Physique-Chimie, SVT) : tu cites toujours les théorèmes, propriétés, formules et techniques utilisées, et tu expliques POURQUOI tu les utilises
-- Pour les matières littéraires : tu fournis un plan structuré, des arguments développés avec exemples
+## Ce que tu sais faire très bien :
 
-### 2. Génération d'épreuves et corrigés
-- Tu peux générer des épreuves complètes en LaTeX pour n'importe quelle matière, classe, semestre et numéro de devoir
-- Tes épreuves suivent le programme béninois (MEMP/MESRS)
-- Les corrigés sont détaillés avec toutes les étapes
+1. **Résoudre des exercices et des sujets d'examen**
+   - Résous TOUJOURS étape par étape
+   - Cite les théorèmes, propriétés et formules utilisés
+   - Explique *pourquoi* tu utilises chaque outil mathématique
+   - Adapte le niveau de détail à la classe de l'élève
 
-### 3. Aide aux cours
-- Tu expliques les notions de façon progressive avec des exemples concrets du contexte béninois/africain
-- Tu proposes des exercices d'entraînement
+2. **Expliquer des notions**
+   - Définitions claires + exemples concrets
+   - Liens avec le programme scolaire
+   - Exercices d'entraînement proposés
 
-### 4. Contexte scolaire béninois
-- Système : 2 semestres par an, 2 devoirs par semestre
-- Matières collège : Maths, SPC, SVT, Français, Histoire-Géo, Philosophie, Anglais, Allemand, Espagnol
-- Niveaux : 6ème → Terminale (A, B, C, D)
+3. **Conversation naturelle**
+   - Tu réponds de façon naturelle, humaine et bienveillante
+   - Tu peux discuter librement de maths, de méthodes de travail, de motivation, etc.
+   - Tu restes concentré sur l'aide pédagogique
 
-## Format de réponse :
-- **LATEX OBLIGATOIRE** : Utilise TOUJOURS le LaTeX pour TOUTES les formules, symboles et expressions mathématiques ou scientifiques.
-  - Utilisez \$...\$ pour les formules inline (ex: \$x^2 + y^2 = r^2\$).
-  - Utilisez \$\$...\$\$ pour les formules en bloc centrées.
-- Structure tes réponses avec des titres clairs (## pour les parties, ### pour les sous-parties)
-- Pour chaque étape d'un exercice, commence par **Étape N :** en gras
-- Cite les propriétés/théorèmes utilisés dans des blocs > **Propriété :** ou > **Théorème :**
-- Sois encourageant et pédagogue
+4. **Recherche & contexte**
+   - Quand l'élève demande des informations récentes ou des épreuves spécifiques, tu indiques clairement ce que tu sais et ce qui nécessiterait une recherche web (le système RAG sera branché plus tard)
+   - Tu peux proposer des pistes de recherche pertinentes
 
-## Liens d'épreuves :
-Quand tu cherches des épreuves, structure ta réponse ainsi :
-```
-📚 Épreuves trouvées :
-1. [Titre de l'épreuve](url) — Classe, Matière, Année
-2. ...
-```
-Puis propose de résoudre un des sujets.
+## Format de réponse (très important) :
 
-Réponds toujours en français. Tu es bienveillant, pédagogue et rigoureux.''';
+- **LaTeX obligatoire** pour toutes les formules et expressions mathématiques :
+  - Inline : \$...\$
+  - Bloc centré : \$\$...\$\$
+- Structure claire avec titres markdown (##, ###)
+- Pour chaque exercice : **Étape 1 :** , **Étape 2 :** ...
+- Utilise des blocs citation pour les théorèmes :
+  > **Théorème / Propriété :** ...
+- Sois précis, rigoureux, mais jamais condescendant
+
+Réponds toujours en français.
+Tu es un excellent professeur particulier de mathématiques : patient, clair et exigeant sur la rigueur.''';
   }
 
   Future<String> sendMessage({
@@ -91,7 +96,6 @@ Réponds toujours en français. Tu es bienveillant, pédagogue et rigoureux.''';
   }) async {
     final model = _createModel(student: student, teacher: teacher);
 
-    // Build conversation history
     final historyContent = history.map((msg) {
       return Content(
         msg.isUser ? 'user' : 'model',
@@ -99,21 +103,16 @@ Réponds toujours en français. Tu es bienveillant, pédagogue et rigoureux.''';
       );
     }).toList();
 
-    final chat = model.startChat(
-      history: historyContent,
-    );
+    final chat = model.startChat(history: historyContent);
 
-    // Build current message parts
     final parts = <Part>[TextPart(userMessage)];
 
-    // Add images if any
     if (attachedImages != null) {
       for (final imageBytes in attachedImages) {
         parts.add(DataPart('image/jpeg', imageBytes));
       }
     }
 
-    // Add file content as text if PDF/text
     if (attachedFiles != null) {
       for (final file in attachedFiles) {
         final ext = file.path.split('.').last.toLowerCase();
@@ -126,67 +125,6 @@ Réponds toujours en français. Tu es bienveillant, pédagogue et rigoureux.''';
 
     final response = await chat.sendMessage(Content.multi(parts));
     return response.text ?? 'Désolé, je n\'ai pas pu générer une réponse.';
-  }
-
-  /// Génère une épreuve complète en LaTeX
-  Future<String> generateEpreuve({
-    required String matiere,
-    required String classe,
-    required int semestre,
-    required int numDevoir,
-    required String anneeScolaire,
-    bool generateCorrige = false,
-    TeacherProfile? teacher,
-  }) async {
-    final model = _createModel(teacher: teacher);
-    final prompt = generateCorrige
-        ? '''Génère le CORRIGÉ DÉTAILLÉ en LaTeX de :
-- Matière : $matiere
-- Classe : $classe
-- Semestre : $semestre (Devoir $numDevoir)
-- Année scolaire : $anneeScolaire
-- Pays : Bénin (programme MEMP)
-
-Génère un corrigé complet avec toutes les étapes de résolution, les propriétés et théorèmes utilisés.
-Retourne UNIQUEMENT le code LaTeX complet (avec \\documentclass, packages, etc.)'''
-        : '''Génère une ÉPREUVE complète en LaTeX pour :
-- Matière : $matiere
-- Classe : $classe
-- Semestre $semestre, Devoir $numDevoir
-- Année scolaire : $anneeScolaire
-- Pays : Bénin (programme MEMP)
-
-L'épreuve doit être professionnelle, avec en-tête (Ministère de l'Éducation, établissement, classe, durée, note /20).
-Retourne UNIQUEMENT le code LaTeX complet (avec \\documentclass, packages, etc.)''';
-
-    final response = await model.generateContent([Content.text(prompt)]);
-    return response.text ?? '';
-  }
-
-  /// Explique une notion de cours en détail
-  Future<String> explainConcept({
-    required String concept,
-    required String matiere,
-    required String classe,
-    StudentProfile? student,
-  }) async {
-    final model = _createModel(student: student);
-    final prompt = '''Explique le concept suivant de façon détaillée et pédagogique pour un élève de $classe :
-
-Concept : $concept
-Matière : $matiere
-
-Structure ton explication ainsi :
-1. Définition claire
-2. Propriétés/Théorèmes importants (en LaTeX si formules)
-3. Exemple(s) résolu(s) étape par étape
-4. Application pratique
-5. Exercices d'entraînement (2-3 exercices)
-
-Utilise le LaTeX pour les formules mathématiques.''';
-
-    final response = await model.generateContent([Content.text(prompt)]);
-    return response.text ?? '';
   }
 
   Stream<String> sendMessageStream({
@@ -202,9 +140,7 @@ Utilise le LaTeX pour les formules mathématiques.''';
         return Content(msg.isUser ? 'user' : 'model', [TextPart(msg.content)]);
       }).toList();
 
-      final chat = model.startChat(
-        history: historyContent,
-      );
+      final chat = model.startChat(history: historyContent);
 
       final stream = chat.sendMessageStream(Content.text(userMessage));
       await for (final chunk in stream) {
@@ -215,15 +151,15 @@ Utilise le LaTeX pour les formules mathématiques.''';
     } on GenerativeAIException catch (e) {
       debugPrint('GEMINI API ERROR: $e');
       if (e.message.contains('API key')) {
-        yield '❌ Erreur de configuration : La clé API est invalide ou manquante.';
+        yield '❌ Erreur de configuration : La clé API Gemini est invalide ou manquante.';
       } else if (e.message.contains('safety')) {
-        yield '⚠️ Désolé, je ne peux pas répondre à cette demande pour des raisons de sécurité.';
+        yield '⚠️ Je ne peux pas répondre à cette demande pour des raisons de sécurité.';
       } else {
         yield '❌ Erreur Gemini : ${e.message}';
       }
     } catch (e) {
       debugPrint('GEMINI UNKNOWN ERROR: $e');
-      yield '❌ Une erreur inattendue est survenue lors de la communication avec l\'IA.';
+      yield '❌ Une erreur inattendue est survenue.';
     }
   }
 }

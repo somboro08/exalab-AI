@@ -1,5 +1,6 @@
 // ============================================================
 // presentation/chat/chat_screen.dart
+// Full-screen chat experience – larger type, almost no padding
 // ============================================================
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -55,13 +56,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       role: MessageRole.assistant,
       content: '''👋 Bonjour $name ! Je suis **ExaLab Mentor**, ton assistant pédagogique IA.
 
-${context}Je peux t\'aider à :
+${context}Je peux t'aider à :
 - 📚 **Résoudre des exercices** étape par étape
 - 📄 **Chercher des épreuves** passées
 - ✏️ **Générer des sujets** avec corrigés
 - 💡 **Expliquer des notions** de cours
 
-Pose-moi n\'importe quelle question ou envoie-moi une photo de ton exercice !''',
+Pose-moi n'importe quelle question ou envoie-moi une photo de ton exercice !''',
       createdAt: DateTime.now(),
     );
 
@@ -75,8 +76,6 @@ Pose-moi n\'importe quelle question ou envoie-moi une photo de ton exercice !'''
     final userId = widget.studentProfile?.userId ?? widget.teacherProfile?.userId ?? 'anonymous';
     final files = List<File>.from(_attachedFiles);
 
-    debugPrint('DEBUG: Sending message: $text');
-
     _inputController.clear();
     setState(() => _attachedFiles.clear());
     _scrollToBottom();
@@ -89,9 +88,8 @@ Pose-moi n\'importe quelle question ou envoie-moi une photo de ton exercice !'''
         teacher: widget.teacherProfile,
         files: files,
       );
-      debugPrint('DEBUG: Message sent and response received.');
     } catch (e) {
-      debugPrint('DEBUG: Error in _sendMessage: $e');
+      debugPrint('Error in _sendMessage: $e');
     }
     _scrollToBottom();
   }
@@ -137,46 +135,46 @@ Pose-moi n\'importe quelle question ou envoie-moi une photo de ton exercice !'''
     final messages = ref.watch(chatMessagesProvider);
     final isLoading = ref.watch(chatIsLoadingProvider);
 
-    // Auto-scroll on new messages
     ref.listen(chatMessagesProvider, (_, __) => _scrollToBottom());
 
     return Scaffold(
       backgroundColor: AppColors.cream,
+      // Slimmer, cleaner app bar
       appBar: AppBar(
         title: Row(children: [
           Container(
-            width: 36, height: 36,
+            width: 40, height: 40,
             decoration: BoxDecoration(
               color: AppColors.primary,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(Icons.auto_awesome, color: Colors.white, size: 18),
+            child: const Icon(Icons.auto_awesome, color: Colors.white, size: 22),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('ExaLab Mentor', style: theme.textTheme.titleMedium?.copyWith(
+            Text('ExaLab Mentor', style: theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w600,
             )),
-            Text('En ligne', style: theme.textTheme.labelSmall?.copyWith(
+            Text('En ligne', style: theme.textTheme.labelMedium?.copyWith(
               color: AppColors.primaryLight,
             )),
           ]),
         ]),
         actions: [
           IconButton(
-            icon: const Icon(Icons.history_rounded),
+            icon: const Icon(Icons.history_rounded, size: 26),
             tooltip: 'Historique',
             onPressed: () => _showHistory(context),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
         ],
       ),
       body: Column(children: [
-        // Messages list
+        // Messages – almost full width, minimal horizontal padding
         Expanded(
           child: ListView.builder(
             controller: _scrollController,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
             itemCount: messages.length,
             itemBuilder: (ctx, i) {
               final msg = messages[i];
@@ -188,9 +186,9 @@ Pose-moi n\'importe quelle question ou envoie-moi une photo de ton exercice !'''
         // Attached files preview
         if (_attachedFiles.isNotEmpty)
           Container(
-            height: 64,
+            height: 60,
             color: AppColors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: _attachedFiles.length,
@@ -202,18 +200,18 @@ Pose-moi n\'importe quelle question ou envoie-moi une photo de ton exercice !'''
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
                     color: AppColors.primarySurface,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: AppColors.primaryLighter),
                   ),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.attach_file, size: 14, color: AppColors.primary),
+                    const Icon(Icons.attach_file, size: 16, color: AppColors.primary),
                     const SizedBox(width: 6),
-                    Text(name.length > 20 ? '${name.substring(0, 17)}...' : name,
-                        style: const TextStyle(fontSize: 12, color: AppColors.primary)),
+                    Text(name.length > 22 ? '${name.substring(0, 19)}...' : name,
+                        style: const TextStyle(fontSize: 13, color: AppColors.primary)),
                     const SizedBox(width: 8),
                     GestureDetector(
                       onTap: () => setState(() => _attachedFiles.removeAt(i)),
-                      child: const Icon(Icons.close, size: 14, color: AppColors.primaryMid),
+                      child: const Icon(Icons.close, size: 16, color: AppColors.primaryMid),
                     ),
                   ]),
                 );
@@ -236,6 +234,8 @@ Pose-moi n\'importe quelle question ou envoie-moi une photo de ton exercice !'''
   void _showHistory(BuildContext context) {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -244,7 +244,7 @@ Pose-moi n\'importe quelle question ou envoie-moi une photo de ton exercice !'''
   }
 }
 
-// ─── Chat Bubble ─────────────────────────────────────────────
+// ─── Chat Bubble (real chat style) ───────────────────────────
 
 class _ChatBubble extends StatelessWidget {
   final ChatMessage message;
@@ -256,33 +256,39 @@ class _ChatBubble extends StatelessWidget {
     final isUser = message.isUser;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        mainAxisAlignment: isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
-        children: [
-          Flexible(
-            child: Container(
-              width: double.infinity,
-              margin: const EdgeInsets.symmetric(horizontal: 2),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: isUser ? AppColors.primary : AppColors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: isUser ? null : Border.all(color: AppColors.divider),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.04),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: message.isLoading
-                  ? _TypingIndicator()
-                  : _MessageContent(message: message, isUser: isUser),
+      padding: EdgeInsets.only(
+        bottom: 10,
+        left: isUser ? 48 : 4,
+        right: isUser ? 4 : 48,
+      ),
+      child: Align(
+        alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+        child: Container(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.of(context).size.width * 0.88,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: isUser ? AppColors.primary : AppColors.white,
+            borderRadius: BorderRadius.only(
+              topLeft: const Radius.circular(18),
+              topRight: const Radius.circular(18),
+              bottomLeft: Radius.circular(isUser ? 18 : 4),
+              bottomRight: Radius.circular(isUser ? 4 : 18),
             ),
-          ).animate().fadeIn(duration: 300.ms).slideY(begin: 0.1),
-        ],
+            border: isUser ? null : Border.all(color: AppColors.divider),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.05),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: message.isLoading
+              ? const _TypingIndicator()
+              : _MessageContent(message: message, isUser: isUser),
+        ).animate().fadeIn(duration: 280.ms).slideY(begin: 0.08),
       ),
     );
   }
@@ -296,8 +302,6 @@ class _MessageContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    
     return MarkdownBody(
       data: message.content,
       selectable: true,
@@ -306,6 +310,7 @@ class _MessageContent extends StatelessWidget {
           textStyle: TextStyle(
             color: isUser ? Colors.white : AppColors.textPrimary,
             fontWeight: FontWeight.w500,
+            fontSize: 16,
           ),
         ),
       },
@@ -316,31 +321,35 @@ class _MessageContent extends StatelessWidget {
       styleSheet: MarkdownStyleSheet(
         p: TextStyle(
           color: isUser ? Colors.white : AppColors.textPrimary,
-          fontSize: 14,
-          height: 1.5,
+          fontSize: 16,          // ← agrandi
+          height: 1.65,          // ← plus aéré
         ),
         strong: TextStyle(
           color: isUser ? Colors.white : AppColors.textPrimary,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w700,
+          fontSize: 16,
         ),
         em: TextStyle(
           color: isUser ? Colors.white : AppColors.textPrimary,
           fontStyle: FontStyle.italic,
+          fontSize: 16,
         ),
         listBullet: TextStyle(
           color: isUser ? Colors.white : AppColors.textPrimary,
+          fontSize: 16,
         ),
         code: TextStyle(
           backgroundColor: isUser ? Colors.white24 : AppColors.grey100,
           color: isUser ? Colors.white : AppColors.primary,
-          fontSize: 12,
+          fontSize: 14,
         ),
         codeblockDecoration: BoxDecoration(
           color: isUser ? Colors.white10 : AppColors.grey100,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(10),
         ),
         blockquote: TextStyle(
           color: isUser ? Colors.white70 : AppColors.textSecondary,
+          fontSize: 15,
         ),
         blockquoteDecoration: BoxDecoration(
           border: Border(
@@ -350,18 +359,35 @@ class _MessageContent extends StatelessWidget {
             ),
           ),
         ),
+        h1: TextStyle(
+          color: isUser ? Colors.white : AppColors.textPrimary,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+        ),
+        h2: TextStyle(
+          color: isUser ? Colors.white : AppColors.textPrimary,
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+        ),
+        h3: TextStyle(
+          color: isUser ? Colors.white : AppColors.textPrimary,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
 }
 
 class _TypingIndicator extends StatelessWidget {
+  const _TypingIndicator();
+
   @override
   Widget build(BuildContext context) {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       for (int i = 0; i < 3; i++) ...[
         Container(
-          width: 7, height: 7,
+          width: 8, height: 8,
           decoration: const BoxDecoration(
             color: AppColors.primaryLight,
             shape: BoxShape.circle,
@@ -370,7 +396,7 @@ class _TypingIndicator extends StatelessWidget {
             .fadeIn(delay: Duration(milliseconds: i * 200))
             .then()
             .fadeOut(delay: 400.ms),
-        if (i < 2) const SizedBox(width: 4),
+        if (i < 2) const SizedBox(width: 5),
       ],
     ]);
   }
@@ -397,15 +423,15 @@ class _ChatInputBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: EdgeInsets.only(
-        left: 12, right: 12, top: 12,
-        bottom: MediaQuery.of(context).padding.bottom + 12,
+        left: 10, right: 10, top: 10,
+        bottom: MediaQuery.of(context).padding.bottom + 10,
       ),
       decoration: const BoxDecoration(
         color: AppColors.white,
         border: Border(top: BorderSide(color: AppColors.divider)),
       ),
       child: Row(children: [
-        // Attach file
+        // Attach file – larger icon
         _IconBtn(
           icon: Icons.attach_file_rounded,
           onTap: onPickFile,
@@ -424,28 +450,30 @@ class _ChatInputBar extends StatelessWidget {
         Expanded(
           child: TextField(
             controller: controller,
-            maxLines: 4,
+            maxLines: 5,
             minLines: 1,
             textCapitalization: TextCapitalization.sentences,
+            style: const TextStyle(fontSize: 16, height: 1.4),
             decoration: InputDecoration(
               hintText: 'Pose ta question...',
+              hintStyle: TextStyle(color: AppColors.textDisabled, fontSize: 16),
               filled: true,
               fillColor: AppColors.grey100,
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(24),
                 borderSide: BorderSide.none,
               ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
             ),
             onSubmitted: (_) => onSend(),
           ),
         ),
         const SizedBox(width: 8),
 
-        // Send button
+        // Send button – larger
         AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          width: 44, height: 44,
+          width: 48, height: 48,
           decoration: BoxDecoration(
             color: isLoading ? AppColors.grey200 : AppColors.primary,
             shape: BoxShape.circle,
@@ -453,13 +481,13 @@ class _ChatInputBar extends StatelessWidget {
           child: IconButton(
             icon: isLoading
                 ? const SizedBox(
-                    width: 18, height: 18,
+                    width: 20, height: 20,
                     child: CircularProgressIndicator(
-                      strokeWidth: 2,
+                      strokeWidth: 2.2,
                       valueColor: AlwaysStoppedAnimation(AppColors.primaryLight),
                     ),
                   )
-                : const Icon(Icons.send_rounded, color: Colors.white, size: 18),
+                : const Icon(Icons.send_rounded, color: Colors.white, size: 22),
             onPressed: isLoading ? null : onSend,
             padding: EdgeInsets.zero,
           ),
@@ -482,14 +510,14 @@ class _IconBtn extends StatelessWidget {
       message: tooltip,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         child: Container(
-          width: 40, height: 40,
+          width: 44, height: 44,
           decoration: BoxDecoration(
             color: AppColors.grey100,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(14),
           ),
-          child: Icon(icon, color: AppColors.primaryMid, size: 20),
+          child: Icon(icon, color: AppColors.primaryMid, size: 22),
         ),
       ),
     );
@@ -501,31 +529,55 @@ class _HistoryBottomSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            Text('Historique', style: Theme.of(context).textTheme.headlineMedium),
-            const Spacer(),
-            IconButton(
-              icon: const Icon(Icons.close),
-              onPressed: () => Navigator.pop(context),
+    return DraggableScrollableSheet(
+      initialChildSize: 0.55,
+      minChildSize: 0.35,
+      maxChildSize: 0.9,
+      expand: false,
+      builder: (_, controller) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40, height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.grey300,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
             ),
-          ]),
-          const SizedBox(height: 16),
-          const Center(
-            child: Column(children: [
-              Icon(Icons.history_rounded, size: 48, color: AppColors.grey300),
-              SizedBox(height: 8),
-              Text('Aucune conversation précédente',
-                  style: TextStyle(color: AppColors.textSecondary)),
+            const SizedBox(height: 16),
+            Row(children: [
+              Text('Historique', style: Theme.of(context).textTheme.headlineMedium),
+              const Spacer(),
+              IconButton(
+                icon: const Icon(Icons.close, size: 26),
+                onPressed: () => Navigator.pop(context),
+              ),
             ]),
-          ),
-          const SizedBox(height: 24),
-        ],
+            const SizedBox(height: 20),
+            Expanded(
+              child: Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.history_rounded, size: 56, color: AppColors.grey300),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Aucune conversation précédente',
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

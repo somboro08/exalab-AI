@@ -1,6 +1,7 @@
 // ============================================================
 // presentation/chat/chat_screen.dart
 // Full-screen chat experience – larger type, almost no padding
+// Pure AI mentor for math students
 // ============================================================
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -46,23 +47,24 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   void _addWelcomeMessage() {
     final name = widget.studentProfile?.prenom ??
         widget.teacherProfile?.prenom ?? 'toi';
-    final context = widget.studentProfile != null
-        ? 'Je connais ta classe (${widget.studentProfile!.classe}) et ton école. '
-        : '';
+    final classe = widget.studentProfile?.classe;
+    final contextInfo = classe != null ? ' (classe de $classe)' : '';
     
     final welcomeMsg = ChatMessage(
       id: _uuid.v4(),
       sessionId: 'welcome_session',
       role: MessageRole.assistant,
-      content: '''👋 Bonjour $name ! Je suis **ExaLab Mentor**, ton assistant pédagogique IA.
+      content: '''👋 Salut $name$contextInfo !
 
-${context}Je peux t'aider à :
-- 📚 **Résoudre des exercices** étape par étape
-- 📄 **Chercher des épreuves** passées
-- ✏️ **Générer des sujets** avec corrigés
-- 💡 **Expliquer des notions** de cours
+Je suis **ExaLab Mentor**, ton assistant IA spécialisé en mathématiques.
 
-Pose-moi n'importe quelle question ou envoie-moi une photo de ton exercice !''',
+Je peux t'aider à :
+- 📐 **Résoudre des exercices** étape par étape (avec théorèmes et propriétés)
+- 🧠 **Expliquer des notions** de cours clairement
+- ✏️ **S'entraîner** avec des exercices adaptés
+- 📸 **Analyser une photo** de ton exercice
+
+Envoie-moi un problème ou une question, je suis là !''',
       createdAt: DateTime.now(),
     );
 
@@ -129,48 +131,76 @@ Pose-moi n'importe quelle question ou envoie-moi une photo de ton exercice !''',
     });
   }
 
+  void _openHistory(BuildContext context) {
+    // On mobile, open the parent Scaffold drawer if available
+    final scaffold = Scaffold.maybeOf(context);
+    if (scaffold != null && scaffold.hasDrawer) {
+      scaffold.openDrawer();
+    } else {
+      // Fallback bottom sheet
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: AppColors.white,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        builder: (_) => const _HistoryBottomSheet(),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final messages = ref.watch(chatMessagesProvider);
     final isLoading = ref.watch(chatIsLoadingProvider);
+    final isWide = MediaQuery.of(context).size.width >= 900;
 
     ref.listen(chatMessagesProvider, (_, __) => _scrollToBottom());
 
     return Scaffold(
       backgroundColor: AppColors.cream,
-      // Slimmer, cleaner app bar
       appBar: AppBar(
+        // On mobile show menu to open drawer, on web hide it (sidebar is permanent)
+        leading: isWide
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.menu_rounded, size: 26),
+                onPressed: () => _openHistory(context),
+              ),
         title: Row(children: [
-          Container(
-            width: 40, height: 40,
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: BorderRadius.circular(12),
+          if (isWide) ...[
+            Container(
+              width: 40, height: 40,
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.auto_awesome, color: Colors.white, size: 22),
             ),
-            child: const Icon(Icons.auto_awesome, color: Colors.white, size: 22),
-          ),
-          const SizedBox(width: 12),
+            const SizedBox(width: 12),
+          ],
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('ExaLab Mentor', style: theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w600,
             )),
-            Text('En ligne', style: theme.textTheme.labelMedium?.copyWith(
+            Text('Mathématiques • En ligne', style: theme.textTheme.labelMedium?.copyWith(
               color: AppColors.primaryLight,
             )),
           ]),
         ]),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.history_rounded, size: 26),
-            tooltip: 'Historique',
-            onPressed: () => _showHistory(context),
-          ),
+          if (!isWide)
+            IconButton(
+              icon: const Icon(Icons.history_rounded, size: 26),
+              tooltip: 'Historique',
+              onPressed: () => _openHistory(context),
+            ),
           const SizedBox(width: 4),
         ],
       ),
       body: Column(children: [
-        // Messages – almost full width, minimal horizontal padding
         Expanded(
           child: ListView.builder(
             controller: _scrollController,
@@ -183,7 +213,6 @@ Pose-moi n'importe quelle question ou envoie-moi une photo de ton exercice !''',
           ),
         ),
 
-        // Attached files preview
         if (_attachedFiles.isNotEmpty)
           Container(
             height: 60,
@@ -219,7 +248,6 @@ Pose-moi n'importe quelle question ou envoie-moi une photo de ton exercice !''',
             ),
           ),
 
-        // Input bar
         _ChatInputBar(
           controller: _inputController,
           isLoading: isLoading,
@@ -230,21 +258,9 @@ Pose-moi n'importe quelle question ou envoie-moi une photo de ton exercice !''',
       ]),
     );
   }
-
-  void _showHistory(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (_) => const _HistoryBottomSheet(),
-    );
-  }
 }
 
-// ─── Chat Bubble (real chat style) ───────────────────────────
+// ─── Chat Bubble ─────────────────────────────────────────────
 
 class _ChatBubble extends StatelessWidget {
   final ChatMessage message;
@@ -321,8 +337,8 @@ class _MessageContent extends StatelessWidget {
       styleSheet: MarkdownStyleSheet(
         p: TextStyle(
           color: isUser ? Colors.white : AppColors.textPrimary,
-          fontSize: 16,          // ← agrandi
-          height: 1.65,          // ← plus aéré
+          fontSize: 16,
+          height: 1.65,
         ),
         strong: TextStyle(
           color: isUser ? Colors.white : AppColors.textPrimary,
@@ -431,14 +447,12 @@ class _ChatInputBar extends StatelessWidget {
         border: Border(top: BorderSide(color: AppColors.divider)),
       ),
       child: Row(children: [
-        // Attach file – larger icon
         _IconBtn(
           icon: Icons.attach_file_rounded,
           onTap: onPickFile,
           tooltip: 'Joindre un fichier',
         ),
         const SizedBox(width: 4),
-        // Camera
         _IconBtn(
           icon: Icons.camera_alt_outlined,
           onTap: onPickImage,
@@ -446,7 +460,6 @@ class _ChatInputBar extends StatelessWidget {
         ),
         const SizedBox(width: 8),
 
-        // Text input
         Expanded(
           child: TextField(
             controller: controller,
@@ -455,7 +468,7 @@ class _ChatInputBar extends StatelessWidget {
             textCapitalization: TextCapitalization.sentences,
             style: const TextStyle(fontSize: 16, height: 1.4),
             decoration: InputDecoration(
-              hintText: 'Pose ta question...',
+              hintText: 'Pose ta question de maths...',
               hintStyle: TextStyle(color: AppColors.textDisabled, fontSize: 16),
               filled: true,
               fillColor: AppColors.grey100,
@@ -470,7 +483,6 @@ class _ChatInputBar extends StatelessWidget {
         ),
         const SizedBox(width: 8),
 
-        // Send button – larger
         AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           width: 48, height: 48,

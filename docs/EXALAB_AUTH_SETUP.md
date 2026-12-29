@@ -38,10 +38,10 @@ Le client Web Google doit être créé dans Google Cloud Console (OAuth 2.0 → 
 
 - Ajouter le domaine public ExaLab aux Authorized JavaScript origins.
 - Dans Supabase → Authentication → Providers → Google, activer Google et renseigner le Client ID et le Client Secret fournis par Google.
-- Fournir le Client ID Web à la compilation Flutter avec --dart-define=GOOGLE_WEB_CLIENT_ID=...
+- Déclarer GOOGLE_WEB_CLIENT_ID dans les variables d’environnement Render ; le Dockerfile le transmet à Flutter lors du build. En local, fournir --dart-define=GOOGLE_WEB_CLIENT_ID=...
 - Ne jamais publier le Client Secret Google dans l’application.
 
-Le bouton utilise le sélecteur de compte Google en popup et remet le jeton d’identité à Supabase. Les navigateurs peuvent bloquer les pop-ups ou demander une interaction utilisateur ; le bouton reste donc le chemin de secours explicite. L’affichage automatique de Google One Tap/FedCM au chargement est piloté par Google et les réglages de confidentialité du navigateur : il ne peut pas être garanti par l’application.
+Sur le Web, le SDK officiel Google rend lui-même le bouton et publie le jeton via son flux d’événements ; l’application le transmet ensuite à Supabase. Au chargement de la page d’authentification, le SDK tente aussi le prompt One Tap (FedCM lorsque disponible). Google et le navigateur peuvent toutefois supprimer ce prompt selon la session, les réglages de confidentialité, le contexte et les autorisations ; le bouton officiel reste donc toujours disponible comme solution explicite. Sur Android/iOS, le sélecteur natif Google est utilisé.
 
 ## 4. Vérifications après configuration
 

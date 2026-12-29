@@ -15,6 +15,7 @@ COPY . .
 # These values are compiled into the Flutter web bundle and are therefore public.
 ARG SUPABASE_URL
 ARG SUPABASE_ANON_KEY
+ARG GOOGLE_WEB_CLIENT_ID
 
 RUN set -eu; \
     test -n "$SUPABASE_URL" || { echo "SUPABASE_URL is required"; exit 1; }; \
@@ -25,7 +26,8 @@ RUN set -eu; \
 RUN flutter config --enable-web && \
     flutter build web --release --no-tree-shake-icons \
       --dart-define="SUPABASE_URL=$SUPABASE_URL" \
-      --dart-define="SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY"
+      --dart-define="SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY" \
+      --dart-define="GOOGLE_WEB_CLIENT_ID=$GOOGLE_WEB_CLIENT_ID"
 
 # Small production image: only the generated static site and Nginx.
 FROM nginx:1.27-alpine AS runtime

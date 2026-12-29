@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../data/models/models.dart';
 import '../../data/services/supabase_service.dart';
-import 'epreuves_screen.dart';
 
 class FavoritesScreen extends StatefulWidget {
   const FavoritesScreen({super.key});
@@ -31,17 +30,21 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       final userId = _service.currentUser?.id;
       if (userId == null) return;
 
-      final favs = await _service.client
+      final favs = await SupabaseService.client
           .from('favorites')
           .select('epreuve_id, epreuves(*)')
           .eq('user_id', userId)
           .order('created_at', ascending: false);
 
       final epreuves = favs
-          .map((f) => EpreuveModel.fromMap(f['epreuves'] as Map<String, dynamic>))
+          .map((f) =>
+              EpreuveModel.fromMap(f['epreuves'] as Map<String, dynamic>))
           .toList();
 
-      setState(() { _favorites = epreuves; _loading = false; });
+      setState(() {
+        _favorites = epreuves;
+        _loading = false;
+      });
     } catch (_) {
       setState(() => _loading = false);
     }
@@ -50,7 +53,8 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   Future<void> _removeFavorite(String epreuveId) async {
     final userId = _service.currentUser?.id;
     if (userId == null) return;
-    await _service.client.from('favorites')
+    await SupabaseService.client
+        .from('favorites')
         .delete()
         .eq('user_id', userId)
         .eq('epreuve_id', epreuveId);
@@ -62,24 +66,35 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     return Scaffold(
       backgroundColor: AppColors.cream,
       appBar: AppBar(
-        title: Text('Mes favoris', style: Theme.of(context).textTheme.headlineMedium),
+        title: Text('Mes favoris',
+            style: Theme.of(context).textTheme.headlineMedium),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+          ? const Center(
+              child: CircularProgressIndicator(color: AppColors.primary))
           : _favorites.isEmpty
               ? Center(
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    const Icon(Icons.bookmark_border_rounded, size: 56, color: AppColors.grey300),
-                    const SizedBox(height: 12),
-                    Text('Aucun favori',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          color: AppColors.textSecondary,
-                        )),
-                    const SizedBox(height: 6),
-                    const Text('Enregistre des épreuves pour y accéder rapidement',
-                        style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-                        textAlign: TextAlign.center),
-                  ]),
+                  child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.bookmark_border_rounded,
+                            size: 56, color: AppColors.grey300),
+                        const SizedBox(height: 12),
+                        Text('Aucun favori',
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleLarge
+                                ?.copyWith(
+                                  color: AppColors.textSecondary,
+                                )),
+                        const SizedBox(height: 6),
+                        const Text(
+                            'Enregistre des épreuves pour y accéder rapidement',
+                            style: TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textSecondary),
+                            textAlign: TextAlign.center),
+                      ]),
                 )
               : ListView.builder(
                   padding: const EdgeInsets.all(16),
@@ -96,7 +111,8 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                           color: AppColors.error,
                           borderRadius: BorderRadius.circular(16),
                         ),
-                        child: const Icon(Icons.bookmark_remove, color: Colors.white),
+                        child: const Icon(Icons.bookmark_remove,
+                            color: Colors.white),
                       ),
                       onDismissed: (_) => _removeFavorite(_favorites[i].id),
                       child: _EpreuveCard(epreuve: _favorites[i]),
@@ -113,7 +129,6 @@ class _EpreuveCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Reusing logic from epreuves_screen.dart or creating a simplified version
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -123,20 +138,25 @@ class _EpreuveCard extends StatelessWidget {
       ),
       child: Row(children: [
         Container(
-          width: 48, height: 48,
+          width: 48,
+          height: 48,
           decoration: BoxDecoration(
             color: AppColors.primarySurface,
             borderRadius: BorderRadius.circular(12),
           ),
-          child: const Icon(Icons.description_outlined, color: AppColors.primary),
+          child: const Icon(Icons.description_outlined,
+              color: AppColors.primary),
         ),
         const SizedBox(width: 16),
-        Expanded(child: Column(
+        Expanded(
+            child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(epreuve.titre, style: const TextStyle(fontWeight: FontWeight.w600)),
+            Text(epreuve.titre,
+                style: const TextStyle(fontWeight: FontWeight.w600)),
             Text('${epreuve.classe} · ${epreuve.matiere}',
-                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                style: const TextStyle(
+                    fontSize: 12, color: AppColors.textSecondary)),
           ],
         )),
         const Icon(Icons.chevron_right, color: AppColors.grey300),

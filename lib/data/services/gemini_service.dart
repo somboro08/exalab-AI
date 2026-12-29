@@ -168,10 +168,19 @@ Tu peux aussi répondre aux questions de cours et expliquer une notion avec un e
       debugPrint('EXALAB MATH AGENT ERROR: $error');
       debugPrint('$stack');
       final message = error.toString();
-      if (message.contains('429')) {
-        yield 'Tu as envoyé plusieurs demandes rapidement. Patiente quelques instants puis réessaie.';
-      } else if (message.contains('SocketException') || message.contains('Failed host lookup')) {
+      final normalized = message.toLowerCase();
+      if (normalized.contains('429') || normalized.contains('quota') || normalized.contains('resource_exhausted')) {
+        yield 'Le quota de requêtes IA est momentanément atteint. Patiente quelques instants puis réessaie.';
+      } else if (normalized.contains('402') || normalized.contains('insufficient_funds') || normalized.contains('insufficient balance')) {
+        yield 'Le crédit disponible est insuffisant pour cette requête. Recharge ton solde ou réessaie plus tard.';
+      } else if (normalized.contains('401') || normalized.contains('unauthorized')) {
+        yield 'Le service IA n’a pas accepté la requête. Réessaie plus tard ou contacte le support.';
+      } else if (normalized.contains('timeout') || normalized.contains('timed out')) {
+        yield 'Le service met trop de temps à répondre. Réessaie dans un instant.';
+      } else if (normalized.contains('socketexception') || normalized.contains('failed host lookup') || normalized.contains('network')) {
         yield 'Connexion impossible au service mathématique. Vérifie ta connexion internet.';
+      } else if (normalized.contains('500') || normalized.contains('502') || normalized.contains('503')) {
+        yield 'Le service mathématique rencontre un problème temporaire. Réessaie dans quelques instants.';
       } else {
         yield 'Le service mathématique est momentanément indisponible. Réessaie dans un instant.';
       }

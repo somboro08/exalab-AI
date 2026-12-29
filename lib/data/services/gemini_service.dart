@@ -1,38 +1,10 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:google_generative_ai/google_generative_ai.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/models.dart';
 
 class GeminiService {
-  String get _apiKey {
-    try {
-      if (dotenv.isInitialized) {
-        return dotenv.get('GEMINI_API_KEY',
-            fallback: const String.fromEnvironment('GEMINI_API_KEY'));
-      }
-    } catch (_) {}
-    return const String.fromEnvironment('GEMINI_API_KEY');
-  }
-
-  GenerativeModel _createModel({
-    StudentProfile? student,
-    TeacherProfile? teacher,
-  }) {
-    final systemPrompt = _buildSystemPrompt(student: student, teacher: teacher);
-    return GenerativeModel(
-      model: 'gemini-2.0-flash',
-      apiKey: _apiKey,
-      systemInstruction: Content.system(systemPrompt),
-      generationConfig: GenerationConfig(
-        temperature: 0.35,
-        topK: 40,
-        topP: 0.95,
-        maxOutputTokens: 8192,
-      ),
-    );
-  }
-
   String _buildSystemPrompt({
     StudentProfile? student,
     TeacherProfile? teacher,
@@ -76,13 +48,13 @@ Les exercices peuvent provenir du collège, du lycée, de l'université, de TD, 
 
 - Respecte d'abord les notations, consignes, conventions et méthodes visibles dans l'énoncé ou dans les documents de référence fournis.
 - N'invente jamais un programme officiel, une correction d'examen, une source, une convention locale ou une référence documentaire.
-- Si des extraits documentaires sont fournis par un futur système de recherche (RAG), utilise-les comme contexte prioritaire lorsqu'ils sont pertinents. Distingue clairement ce qui vient de ces documents de ce qui relève d'un raisonnement mathématique général.
-- Si le contexte documentaire est absent ou insuffisant, indique-le simplement et résous ce qui peut l'être à partir des mathématiques établies. Ne prétends pas avoir consulté un polycopié ou une archive.
+- Utilise les extraits du contexte documentaire RAG lorsqu'ils sont pertinents. Distingue clairement ce qui vient de ces documents de ce qui relève d'un raisonnement mathématique général.
+- Si aucun extrait pertinent n'est disponible, indique-le simplement et résous ce qui peut l'être à partir des mathématiques établies. Ne prétends pas avoir consulté un polycopié ou une archive.
 - Si une photo ou un énoncé est illisible ou incomplet, indique précisément la partie manquante au lieu de la deviner.
 
 ## Exigences de rédaction
 
-- Utilise le LaTeX pour toutes les expressions mathématiques : inline avec \$...\$ et blocs avec \$\$...\$\$.
+- Utilise le LaTeX pour toutes les expressions mathématiques : inline avec \\$...\\$ et blocs avec \\$\\$...\\$\\$.
 - Utilise des titres courts et des étapes numérotées pour les solutions longues.
 - Sois explicite sur les hypothèses, domaines de définition, signes, unités et conditions d'application.
 - Ne remplace pas une démonstration par « on sait que », « clairement » ou « il est évident » lorsqu'une justification est nécessaire.
@@ -100,41 +72,28 @@ Tu peux aussi répondre aux questions de cours et expliquer une notion avec un e
     List<File>? attachedFiles,
     List<Uint8List>? attachedImages,
   }) async {
-    final model = _createModel(student: student, teacher: teacher);
-
-    final historyContent = history.map((msg) {
-      return Content(
-        msg.isUser ? 'user' : 'model',
-        [TextPart(msg.content)],
-      );
-    }).toList();
-
-    final chat = model.startChat(history: historyContent);
-
-    final parts = <Part>[TextPart(userMessage)];
-
-    if (attachedImages != null) {
-      for (final imageBytes in attachedImages) {
-        parts.add(DataPart('image/jpeg', imageBytes));
-      }
-    }
-
+    final buffer = StringBuffer(userMessage);
     if (attachedFiles != null) {
       for (final file in attachedFiles) {
-        final ext = file.path.split('.').last.toLowerCase();
-        if (ext == 'txt' || ext == 'tex') {
-          final content = await file.readAsString();
-          parts.add(TextPart(
-              '\n\n[Fichier joint - ${file.path.split('/').last}]:\n$content'));
+        final extension = file.path.split('.').last.toLowerCase();
+        if (extension == 'txt' || extension == 'tex') {
+          buffer.writeln('\n\n[Document joint: ${file.path.split('/').last}]');
+          buffer.writeln(await file.readAsString());
         }
       }
     }
-
-    final response = await chat.sendMessage(Content.multi(parts));
-    return response.text ?? 'Désolé, je n\'ai pas pu générer une réponse.';
+    final response = StringBuffer();
+    await for (final chunk in sendMessageStream(
+      userMessage: buffer.toString(),
+      history: history,
+      student: student,
+      teacher: teacher,
+    )) {
+      response.write(chunk);
+    }
+    return response.toString();
   }
 
-  /// Génère une épreuve complète en LaTeX
   Future<String> generateEpreuve({
     required String matiere,
     required String classe,
@@ -144,29 +103,10 @@ Tu peux aussi répondre aux questions de cours et expliquer une notion avec un e
     bool generateCorrige = false,
     TeacherProfile? teacher,
   }) async {
-    final model = _createModel(teacher: teacher);
     final prompt = generateCorrige
-        ? '''Génère le CORRIGÉ DÉTAILLÉ en LaTeX de :
-- Matière : $matiere
-- Classe : $classe
-- Semestre : $semestre (Devoir $numDevoir)
-- Année scolaire : $anneeScolaire
-- Pays : Bénin (programme MEMP)
-
-Génère un corrigé complet avec toutes les étapes de résolution, les propriétés et théorèmes utilisés.
-Retourne UNIQUEMENT le code LaTeX complet.'''
-        : '''Génère une ÉPREUVE complète en LaTeX pour :
-- Matière : $matiere
-- Classe : $classe
-- Semestre $semestre, Devoir $numDevoir
-- Année scolaire : $anneeScolaire
-- Pays : Bénin (programme MEMP)
-
-L'épreuve doit être professionnelle, avec en-tête (Ministère de l'Éducation, établissement, classe, durée, note /20).
-Retourne UNIQUEMENT le code LaTeX complet.''';
-
-    final response = await model.generateContent([Content.text(prompt)]);
-    return response.text ?? '';
+        ? 'Rédige le corrigé détaillé en LaTeX de cette épreuve : matière $matiere, classe $classe, semestre $semestre, devoir $numDevoir, année $anneeScolaire. Donne les propriétés et toutes les étapes.'
+        : 'Propose une épreuve de mathématiques en LaTeX : matière $matiere, classe $classe, semestre $semestre, devoir $numDevoir, année $anneeScolaire.';
+    return sendMessage(userMessage: prompt, history: const [], teacher: teacher);
   }
 
   Stream<String> sendMessageStream({
@@ -176,33 +116,38 @@ Retourne UNIQUEMENT le code LaTeX complet.''';
     TeacherProfile? teacher,
   }) async* {
     try {
-      final model = _createModel(student: student, teacher: teacher);
+      final response = await Supabase.instance.client.functions.invoke(
+        'math-agent',
+        body: {
+          'message': userMessage,
+          'systemPrompt': _buildSystemPrompt(student: student, teacher: teacher),
+          'history': history.map((message) => {
+            'role': message.isUser ? 'user' : 'model',
+            'content': message.content,
+          }).toList(),
+        },
+      );
 
-      final historyContent = history.map((msg) {
-        return Content(
-            msg.isUser ? 'user' : 'model', [TextPart(msg.content)]);
-      }).toList();
-
-      final chat = model.startChat(history: historyContent);
-
-      final stream = chat.sendMessageStream(Content.text(userMessage));
-      await for (final chunk in stream) {
-        if (chunk.text != null) {
-          yield chunk.text!;
-        }
+      final payload = response.data;
+      if (response.status < 200 || response.status >= 300) {
+        throw Exception('Math agent returned HTTP ${response.status}');
       }
-    } on GenerativeAIException catch (e) {
-      debugPrint('GEMINI API ERROR: $e');
-      if (e.message.contains('API key')) {
-        yield '❌ Erreur de configuration : La clé API Gemini est invalide ou manquante.';
-      } else if (e.message.contains('safety')) {
-        yield '⚠️ Je ne peux pas répondre à cette demande pour des raisons de sécurité.';
+      if (payload is Map && payload['answer'] is String) {
+        yield payload['answer'] as String;
       } else {
-        yield '❌ Erreur Gemini : ${e.message}';
+        yield 'Le service mathématique a renvoyé une réponse inattendue. Réessaie.';
       }
-    } catch (e) {
-      debugPrint('GEMINI UNKNOWN ERROR: $e');
-      yield '❌ Une erreur inattendue est survenue.';
+    } catch (error, stack) {
+      debugPrint('EXALAB MATH AGENT ERROR: $error');
+      debugPrint('$stack');
+      final message = error.toString();
+      if (message.contains('429')) {
+        yield 'Tu as envoyé plusieurs demandes rapidement. Patiente quelques instants puis réessaie.';
+      } else if (message.contains('SocketException') || message.contains('Failed host lookup')) {
+        yield 'Connexion impossible au service mathématique. Vérifie ta connexion internet.';
+      } else {
+        yield 'Le service mathématique est momentanément indisponible. Réessaie dans un instant.';
+      }
     }
   }
 }

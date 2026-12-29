@@ -36,7 +36,7 @@ class _ChatShellState extends ConsumerState<ChatShell> {
 
   Widget _sidebar({bool drawer = false}) => SafeArea(
     child: Container(
-      width: drawer ? 280 : 248,
+      width: drawer ? 288 : 260,
       color: Colors.white,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -81,7 +81,7 @@ class _ChatShellState extends ConsumerState<ChatShell> {
 
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.of(context).size.width >= 900;
+    final wide = MediaQuery.sizeOf(context).width >= 1024;
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: const Color(0xFFF7F7F8),

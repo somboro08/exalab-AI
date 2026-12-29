@@ -6,7 +6,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:google_sign_in_web/web_only.dart' as google_web;
+import 'google_sign_in_button_stub.dart'
+    if (dart.library.js_interop) 'google_sign_in_button_web.dart' as google_button;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/services/supabase_service.dart';
@@ -299,7 +300,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         child: SizedBox(
                           height: 48,
                           child: _googleReady
-                              ? google_web.renderButton()
+                              ? google_button.renderGoogleSignInButton()
                               : _googleInitFailed
                                   ? const Center(child: Text('Connexion Google indisponible', style: TextStyle(color: Color(0xFF69756C))))
                                   : const Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))),

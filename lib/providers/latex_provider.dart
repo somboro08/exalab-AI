@@ -7,10 +7,13 @@ import 'package:uuid/uuid.dart';
 import '../data/models/models.dart';
 import '../data/services/supabase_service.dart';
 import '../data/services/gemini_service.dart';
+import 'auth_provider.dart';
+import 'chat_provider.dart';
 
 const _latexUuid = Uuid();
 
-final latexDraftsProvider = FutureProvider.family.autoDispose<List<LatexDraft>, String>((ref, userId) async {
+final latexDraftsProvider =
+    FutureProvider.family.autoDispose<List<LatexDraft>, String>((ref, userId) async {
   return ref.read(supabaseServiceProvider).getLatexDrafts(userId);
 });
 
@@ -59,7 +62,8 @@ class LatexEditorNotifier extends StateNotifier<LatexEditorState> {
   final String userId;
   Timer? _autoSaveTimer;
 
-  LatexEditorNotifier(this._supabase, this._gemini, this.userId, {LatexDraft? existing})
+  LatexEditorNotifier(this._supabase, this._gemini, this.userId,
+      {LatexDraft? existing})
       : super(LatexEditorState(
           id: existing?.id ?? _latexUuid.v4(),
           title: existing?.title ?? 'Nouveau document',
@@ -92,7 +96,8 @@ class LatexEditorNotifier extends StateNotifier<LatexEditorState> {
         content: state.content,
         lastSaved: DateTime.now(),
       ));
-      state = state.copyWith(isSaving: false, hasUnsaved: false, lastSaved: DateTime.now());
+      state = state.copyWith(
+          isSaving: false, hasUnsaved: false, lastSaved: DateTime.now());
     } catch (_) {
       state = state.copyWith(isSaving: false);
     }
@@ -110,13 +115,16 @@ class LatexEditorNotifier extends StateNotifier<LatexEditorState> {
     state = state.copyWith(isGenerating: true);
     try {
       final latex = await _gemini.generateEpreuve(
-        matiere: matiere, classe: classe,
-        semestre: semestre, numDevoir: numDevoir,
+        matiere: matiere,
+        classe: classe,
+        semestre: semestre,
+        numDevoir: numDevoir,
         anneeScolaire: anneeScolaire,
         generateCorrige: withCorrige,
         teacher: teacher,
       );
-      state = state.copyWith(content: latex, hasUnsaved: true, isGenerating: false);
+      state = state.copyWith(
+          content: latex, hasUnsaved: true, isGenerating: false);
     } catch (e) {
       state = state.copyWith(isGenerating: false);
       rethrow;
@@ -141,9 +149,9 @@ class LatexEditorNotifier extends StateNotifier<LatexEditorState> {
 \begin{document}
 
 \begin{center}
-  {\large\textbf{MINISTÈRE DE L'ENSEIGNEMENT SECONDAIRE}}\\[0.3cm]
-  \textbf{CEG / LYCÉE ...} \hfill \textbf{Année scolaire : 2024-2025}\\
-  \textbf{CLASSE :} ... \quad \textbf{MATIÈRE :} ... \quad \textbf{DURÉE :} ...h\\[0.2cm]
+  {\large\textbf{MINIST\`ERE DE L'ENSEIGNEMENT SECONDAIRE}}\\[0.3cm]
+  \textbf{CEG / LYC\'EE ...} \hfill \textbf{Ann\'ee scolaire : 2024-2025}\\
+  \textbf{CLASSE :} ... \quad \textbf{MATI\`ERE :} ... \quad \textbf{DUR\'EE :} ...h\\[0.2cm]
   \rule{\textwidth}{1pt}\\[0.2cm]
   {\Large\textbf{DEVOIR N°... — ...ème SEMESTRE}}\\
   \rule{\textwidth}{1pt}
@@ -164,8 +172,8 @@ class LatexEditorNotifier extends StateNotifier<LatexEditorState> {
 \end{document}''';
 }
 
-final latexEditorProvider = StateNotifierProvider.autoDispose.family<
-    LatexEditorNotifier, LatexEditorState, String>((ref, userId) {
+final latexEditorProvider = StateNotifierProvider.autoDispose
+    .family<LatexEditorNotifier, LatexEditorState, String>((ref, userId) {
   return LatexEditorNotifier(
     ref.read(supabaseServiceProvider),
     ref.read(geminiServiceProvider),

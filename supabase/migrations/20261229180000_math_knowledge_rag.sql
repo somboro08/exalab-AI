@@ -47,9 +47,8 @@ returns table (
 )
 language sql
 stable
-security definer
 set search_path = public, extensions
-as $$
+as $
   select
     chunks.id,
     chunks.source_title,

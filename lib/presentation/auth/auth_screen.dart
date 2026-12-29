@@ -11,7 +11,8 @@ import '../../data/services/supabase_service.dart';
 enum _Mode { login, signup, forgot, recovery }
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({super.key});
+  final String initialMode;
+  const AuthScreen({super.key, this.initialMode = 'login'});
   @override
   State<AuthScreen> createState() => _AuthScreenState();
 }
@@ -23,7 +24,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   StreamSubscription<AuthState>? _subscription;
-  _Mode _mode = _Mode.login;
+  late _Mode _mode;
   bool _busy = false, _obscure = true, _confirmationPending = false;
   bool _googleInitialized = false;
   String? _notice;
@@ -33,6 +34,7 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   void initState() {
     super.initState();
+    _mode = widget.initialMode == 'signup' ? _Mode.signup : _Mode.login;
     _subscription = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
       if (!mounted) return;
       if (state.event == AuthChangeEvent.passwordRecovery) {

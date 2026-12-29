@@ -168,14 +168,14 @@ Pour chaque résolution, je m'efforce de présenter les notions et propriétés 
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'ExaLab Mentor',
+                  'ExaLab',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                     fontSize: 16,
                   ),
                 ),
                 Text(
-                  'Mathématiques',
+                  'Agent IA de mathématiques',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: AppColors.primaryMid,
                     fontSize: 12,

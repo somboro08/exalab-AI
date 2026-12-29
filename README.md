@@ -1,142 +1,55 @@
-# ExaLab 🎓
-**Mentor IA pour les écoliers et enseignants du Bénin**
+# ExaLab — Agent IA de mathématiques
 
-Application mobile Flutter/Supabase/Gemini pour aider les collégiens et lycéens à mieux réussir leurs examens.
+ExaLab est un agent IA dédié à la compréhension et à la résolution d'exercices de mathématiques. Il est accessible sans inscription ni profil scolaire : collège, lycée, université, TD, examens, concours et travail personnel.
 
----
+## Expérience
 
-## Stack Technique
+- Conversation directe avec l'agent, sans onboarding ni questionnaire.
+- Questions de cours, exercices, démonstrations et calculs.
+- Résolutions structurées : compréhension de l'énoncé, théorèmes et propriétés, méthode choisie, étapes détaillées, conclusion et vérification.
+- Rendu Markdown et LaTeX dans le chat.
+- Base documentaire RAG conçue pour retrouver des cours, TD, devoirs, examens, corrigés et polycopiés utilisés au Bénin.
+
+## Stack
 
 | Couche | Technologie |
-|--------|------------|
-| Frontend | Flutter (Dart) |
-| Backend | Supabase (Auth + PostgreSQL + Storage + Edge Functions) |
-| IA | Google Gemini API (gemini-1.5-flash) |
-| LaTeX | flutter_math_fork (preview) + API TeX compilé |
-| Paiement | Aucun (gratuit) |
+| --- | --- |
+| Application | Flutter Web / Flutter |
+| État | Riverpod |
+| Navigation | go_router |
+| Backend | Supabase |
+| Agent IA | Gemini 2.0 Flash via Supabase Edge Functions |
+| Recherche documentaire | PostgreSQL + pgvector |
+| Déploiement web | Docker + Nginx + Render |
 
----
+## Développement local
 
-## Fonctionnalités
+Créer un fichier `.env` à la racine :
 
-### 👨‍🎓 Étudiants
-- **Onboarding personnalisé** : infos personnelles, localisation, école, classe, statut
-- **Chat avec Mentor IA** : questions, exercices, explications pas à pas
-- **Envoi de fichiers** : images (photo d'exercice), PDF, fichiers texte
-- **Recherche d'épreuves** avec filtres avancés (dept., commune, école, semestre, devoir, matière)
-- **Swipe card** : glisser une carte pour voir le corrigé
-- **Visualisation LaTeX** en ligne
-
-### 👨‍🏫 Enseignants
-- **Onboarding enseignant** : profil, établissement, matière
-- **Éditeur LaTeX** avec coloration syntaxique et toolbar de snippets
-- **Génération IA** d'épreuves et corrigés complets en LaTeX
-- **Auto-save** des brouillons toutes les 3 secondes
-- **Publication** d'épreuves avec métadonnées (classe, semestre, devoir, etc.)
-- **Gestion des fichiers** : brouillons et publiés
-
-### 🤖 IA Mentor (Gemini)
-- Résolution étape par étape avec théorèmes et propriétés
-- Génération d'épreuves conformes au programme MEMP/Bénin
-- Historique des conversations persisté
-- Streaming en temps réel des réponses
-
----
-
-## Installation
-
-### 1. Prérequis
-```bash
-flutter --version  # >= 3.2.0
-dart --version     # >= 3.2.0
+```env
+SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
 ```
 
-### 2. Cloner et installer
+Puis :
+
 ```bash
-git clone https://github.com/your-repo/exalab.git
-cd exalab
 flutter pub get
+flutter run -d chrome
 ```
 
-### 3. Variables d'environnement
-Créer un fichier `.env` ou utiliser `--dart-define` :
-```bash
-flutter run \
-  --dart-define=GEMINI_API_KEY=your_gemini_key \
-  --dart-define=SUPABASE_URL=https://xxx.supabase.co \
-  --dart-define=SUPABASE_ANON_KEY=your_anon_key
-```
+La clé Gemini ne doit jamais être fournie au client Flutter. Elle est configurée comme secret Supabase Edge Function.
 
-### 4. Supabase Setup
-```bash
-# Installer Supabase CLI
-npm install -g supabase
+## Déployer le backend RAG
 
-# Lancer les migrations
-supabase db push
-```
+Consulter [docs/MATH_RAG_SETUP.md](docs/MATH_RAG_SETUP.md) pour :
+- appliquer la migration pgvector ;
+- déployer les fonctions `math-agent` et `ingest-math-documents` ;
+- configurer les secrets côté Supabase ;
+- ingérer les premiers documents pédagogiques.
 
-Appliquer le fichier `supabase/migrations/001_initial_schema.sql` dans ton projet Supabase.
+La base de connaissances est vide jusqu'à l'ingestion des documents. L'endpoint d'ingestion reçoit actuellement du texte déjà extrait ; l'OCR et l'extraction automatique des PDF/DOCX sont à ajouter.
 
-### 5. Lancer l'application
-```bash
-flutter run
-```
+## Déploiement web
 
----
-
-## Structure du projet
-
-```
-lib/
-├── core/
-│   ├── constants/   # Couleurs, styles, strings
-│   ├── theme/       # ThemeData Flutter
-│   └── router/      # GoRouter navigation
-├── data/
-│   ├── models/      # UserModel, EpreuveModel, ChatMessage...
-│   └── services/    # SupabaseService, GeminiService
-└── presentation/
-    ├── auth/        # Écran de connexion/inscription
-    ├── onboarding/  # Multi-step forms étudiant & enseignant
-    ├── chat/        # Interface de chat IA
-    ├── epreuves/    # Liste + filtres + card swipeable
-    └── latex_editor/ # Éditeur LaTeX + Mes fichiers
-```
-
----
-
-## Palette de couleurs
-
-```dart
-primary:       #2D6A4F  // Vert foncé
-primaryMid:    #40916C  // Vert moyen
-primaryLight:  #52B788  // Vert clair
-primarySurface:#D8F3DC  // Fond vert très clair
-grey900:       #1B1B1B  // Texte principal
-grey50:        #FAFAFA  // Fond clair
-cream:         #F7F9F7  // Fond app
-```
-
----
-
-## Prochaines étapes (Roadmap)
-
-- [ ] Intégration TeXLive API pour compilation PDF réelle
-- [ ] Notifications push (nouvelles épreuves)
-- [ ] Mode hors ligne (cache des épreuves)
-- [ ] Système de notes et favoris
-- [ ] Statistiques de progression étudiant
-- [ ] Version web (Flutter Web)
-
----
-
-## Contribution
-
-Ce projet est développé pour les étudiants et enseignants du Bénin. 
-Toute contribution est la bienvenue !
-
----
-
-*ExaLab — Pour l'éducation béninoise 🇧🇯*
-"# exalab-AI" 
+Le frontend se construit avec le `Dockerfile` du dépôt. Render doit recevoir uniquement `SUPABASE_URL` et `SUPABASE_ANON_KEY` comme variables de build. La clé Gemini reste exclusivement côté Supabase.

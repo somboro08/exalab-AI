@@ -1,5 +1,3 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -68,19 +66,24 @@ Deno.serve(async (request) => {
       return json({ error: "Le service mathématique n'est pas encore configuré côté serveur." }, 503);
     }
 
-    const supabase = createClient(supabaseUrl, serviceKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-
     let retrieved: Array<Record<string, unknown>> = [];
     try {
       const embedding = await embedQuery(apiKey, message);
-      const { data, error } = await supabase.rpc("match_math_knowledge", {
-        query_embedding: embedding,
-        match_count: 6,
-        filter_level: typeof body?.level === "string" ? body.level : null,
+      const searchResponse = await fetch(`${supabaseUrl}/rest/v1/rpc/match_math_knowledge`, {
+        method: "POST",
+        headers: {
+          "apikey": serviceKey,
+          "Authorization": `Bearer ${serviceKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          query_embedding: embedding,
+          match_count: 6,
+          filter_level: typeof body?.level === "string" ? body.level : null,
+        }),
       });
-      if (error) throw error;
+      if (!searchResponse.ok) throw new Error(`Vector search returned ${searchResponse.status}: ${(await searchResponse.text()).slice(0, 300)}`);
+      const data = await searchResponse.json();
       retrieved = Array.isArray(data) ? data.filter((item: any) => Number(item?.similarity ?? 0) >= 0.45) : [];
     } catch (error) {
       console.error("RAG retrieval unavailable:", error);

@@ -4,7 +4,7 @@ on:
   push:
     branches: [ main, feat/**, fix/**, deploy/** ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, deploy/render-docker ]
 
 env:
   SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://dummy.supabase.co' }}
@@ -183,7 +183,6 @@ jobs:
           docker build \
             --build-arg SUPABASE_URL=https://dummy.supabase.co \
             --build-arg SUPABASE_ANON_KEY=dummy-anon-key \
-            --build-arg GEMINI_API_KEY=dummy-gemini-key \
             --tag exalab-ai-web:ci .
 
       - name: Smoke test Nginx container

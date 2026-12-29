@@ -120,7 +120,7 @@ class _AuthScreenState extends State<AuthScreen> {
       // authenticate() uses Google's interactive account chooser popup on Web.
       final account = await GoogleSignIn.instance.authenticate();
       final token = account.authentication.idToken;
-      if (token == null || token.isEmpty) throw const AuthException('Google n’a pas retourné de jeton.');
+      if (token == null || token.isEmpty) throw AuthException('Google n’a pas retourné de jeton.');
       await _service.signInWithGoogleIdToken(token);
       if (mounted) context.go('/chat');
     } on AuthException catch (e) { _show(_authError(e), error: true); }

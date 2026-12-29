@@ -37,21 +37,34 @@ class ExaButton extends StatelessWidget {
               ])
             : Text(label);
 
-    if (outlined) {
-      return SizedBox(
-        width: double.infinity,
-        child: OutlinedButton(onPressed: loading ? null : onTap, child: child),
-      );
-    }
-    return SizedBox(
-      width: double.infinity,
-      child: ElevatedButton(
-        onPressed: loading ? null : onTap,
-        style: color != null
-            ? ElevatedButton.styleFrom(backgroundColor: color)
-            : null,
-        child: child,
-      ),
+    final button = outlined
+        ? OutlinedButton(
+            onPressed: loading ? null : onTap,
+            child: child,
+          )
+        : ElevatedButton(
+            onPressed: loading ? null : onTap,
+            style: color != null
+                ? ElevatedButton.styleFrom(backgroundColor: color)
+                : null,
+            child: child,
+          );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Keep form actions compact on desktop while preserving full-width
+        // touch targets on narrow/mobile layouts.
+        if (constraints.maxWidth >= 760) {
+          return Align(
+            alignment: Alignment.centerLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 360),
+              child: SizedBox(width: double.infinity, child: button),
+            ),
+          );
+        }
+        return SizedBox(width: double.infinity, child: button);
+      },
     );
   }
 }

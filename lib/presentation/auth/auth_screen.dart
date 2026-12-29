@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:google_sign_in_web/web_only.dart' as google_web;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/services/supabase_service.dart';
@@ -24,6 +27,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   StreamSubscription<AuthState>? _subscription;
+  StreamSubscription<GoogleSignInAuthenticationEvent>? _googleSubscription;
   late _Mode _mode;
   bool _busy = false, _obscure = true, _confirmationPending = false;
   bool _googleInitialized = false;
@@ -35,6 +39,7 @@ class _AuthScreenState extends State<AuthScreen> {
   void initState() {
     super.initState();
     _mode = widget.initialMode == 'signup' ? _Mode.signup : _Mode.login;
+    unawaited(_initializeGoogle());
     _subscription = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
       if (!mounted) return;
       if (state.event == AuthChangeEvent.passwordRecovery) {
@@ -48,6 +53,7 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   void dispose() {
     _subscription?.cancel();
+    _googleSubscription?.cancel();
     _email.dispose(); _password.dispose(); _confirm.dispose();
     super.dispose();
   }
@@ -109,25 +115,62 @@ class _AuthScreenState extends State<AuthScreen> {
     finally { if (mounted) setState(() => _busy = false); }
   }
 
+  Future<void> _initializeGoogle() async {
+    try {
+      await GoogleSignIn.instance.initialize(clientId: _googleClientId.isEmpty ? null : _googleClientId);
+      _googleInitialized = true;
+      _googleSubscription = GoogleSignIn.instance.authenticationEvents.listen(
+        (event) {
+          if (event is GoogleSignInAuthenticationEventSignIn) {
+            unawaited(_completeGoogleSignIn(event.user.authentication.idToken));
+          }
+        },
+        onError: (Object error) => _show(_genericError(error), error: true),
+      );
+      // Google One Tap is best-effort and can be suppressed by browser privacy settings.
+      final restore = GoogleSignIn.instance.attemptLightweightAuthentication();
+      if (restore != null) await restore;
+    } catch (e) {
+      _show(_genericError(e), error: true);
+    }
+  }
+
+  Future<void> _completeGoogleSignIn(String? token) async {
+    if (token == null || token.isEmpty || _busy) return;
+    setState(() => _busy = true);
+    try {
+      await _service.signInWithGoogleIdToken(token);
+      if (mounted) context.go('/chat');
+    } on AuthException catch (e) {
+      _show(_authError(e), error: true);
+    } catch (e) {
+      _show(_genericError(e), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _google() async {
-    if (_busy) return;
+    if (kIsWeb || _busy) return;
     setState(() => _busy = true);
     try {
       if (!_googleInitialized) {
         await GoogleSignIn.instance.initialize(clientId: _googleClientId.isEmpty ? null : _googleClientId);
         _googleInitialized = true;
       }
-      // authenticate() uses Google's interactive account chooser popup on Web.
+      if (!GoogleSignIn.instance.supportsAuthenticate()) {
+        throw AuthException('Cette plateforme ne prend pas en charge le sélecteur Google personnalisé.');
+      }
       final account = await GoogleSignIn.instance.authenticate();
-      final token = account.authentication.idToken;
-      if (token == null || token.isEmpty) throw AuthException('Google n’a pas retourné de jeton.');
-      await _service.signInWithGoogleIdToken(token);
-      if (mounted) context.go('/chat');
-    } on AuthException catch (e) { _show(_authError(e), error: true); }
-    catch (e) { _show(_genericError(e), error: true); }
-    finally { if (mounted) setState(() => _busy = false); }
+      await _completeGoogleSignIn(account.authentication.idToken);
+    } on AuthException catch (e) {
+      _show(_authError(e), error: true);
+    } catch (e) {
+      _show(_genericError(e), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
-
   String _authError(AuthException e) {
     final s = '${e.code ?? ''} ${e.message}'.toLowerCase();
     if (s.contains('invalid_login_credentials') || s.contains('invalid_credentials')) return 'Adresse e-mail ou mot de passe incorrect.';
@@ -236,7 +279,13 @@ class _AuthScreenState extends State<AuthScreen> {
                     const SizedBox(height: 18),
                     const Row(children: [Expanded(child: Divider()), Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: Text('ou', style: TextStyle(color: Color(0xFF8A948C)))), Expanded(child: Divider())]),
                     const SizedBox(height: 18),
-                    OutlinedButton(
+                    if (kIsWeb)
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(13),
+                        child: SizedBox(height: 48, child: google_web.renderButton()),
+                      )
+                    else
+                      OutlinedButton(
                       onPressed: _busy ? null : _google,
                       style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), side: const BorderSide(color: Color(0xFFDDE3DE)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13))),
                       child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [

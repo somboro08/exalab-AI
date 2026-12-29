@@ -19,6 +19,7 @@ dependencies:
 
   # Supabase
   supabase_flutter: ^2.5.4
+  google_sign_in: ^7.2.0
 
   # Google Gemini
   google_generative_ai: ^0.4.3

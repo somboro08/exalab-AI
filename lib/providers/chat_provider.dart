@@ -109,6 +109,7 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
         history: historyForContext,
         student: student,
         teacher: teacher,
+        attachedFiles: files,
       );
 
       await for (final chunk in stream) {

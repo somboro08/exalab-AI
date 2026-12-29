@@ -119,7 +119,7 @@ Deno.serve(async (request) => {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemInstruction }] },
           contents,
-          generationConfig: { temperature: 0.35, topK: 32, topP: 0.9, maxOutputTokens: 8192 },
+          generationConfig: { maxOutputTokens: 8192, thinkingConfig: { thinkingLevel: "high" } },
         }),
       },
     );

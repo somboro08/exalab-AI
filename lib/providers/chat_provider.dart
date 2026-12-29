@@ -157,9 +157,23 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
               role: MessageRole.assistant,
               content: fullResponse,
               createdAt: DateTime.now(),
+              isLoading: true,
             ),
           ];
         }
+      }
+
+      if (fullResponse.trim().isNotEmpty && mounted) {
+        state = [
+          ...state.where((m) => m.id != loadingId),
+          ChatMessage(
+            id: loadingId,
+            sessionId: activeSession,
+            role: MessageRole.assistant,
+            content: fullResponse,
+            createdAt: DateTime.now(),
+          ),
+        ];
       }
 
       if (fullResponse.trim().isEmpty) {
@@ -237,5 +251,5 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
 }
 
 final chatIsLoadingProvider = Provider<bool>((ref) {
-  return ref.watch(chatMessagesProvider.notifier).isLoading;
+  return ref.watch(chatMessagesProvider).any((message) => message.isLoading);
 });

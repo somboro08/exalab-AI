@@ -272,6 +272,7 @@ Pour chaque résolution, je m'efforce de présenter les notions et propriétés 
           ),
         ],
       ),
+    );
   }
 }
 

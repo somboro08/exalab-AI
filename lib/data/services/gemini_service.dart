@@ -133,7 +133,24 @@ Tu peux aussi répondre aux questions de cours et expliquer une notion avec un e
         throw Exception('Math agent returned HTTP ${response.status}');
       }
       if (payload is Map && payload['answer'] is String) {
-        yield payload['answer'] as String;
+        final answer = payload['answer'] as String;
+        final rawSources = payload['sources'];
+        final sources = rawSources is List ? rawSources : const [];
+        if (sources.isEmpty) {
+          yield answer;
+        } else {
+          final references = sources.whereType<Map>().map((source) {
+            final title = source['title']?.toString() ?? 'Document pédagogique';
+            final details = [
+              source['type']?.toString(),
+              source['level']?.toString(),
+              source['institution']?.toString(),
+              source['page'] == null ? null : 'p. ${source['page']}',
+            ].where((value) => value != null && value.isNotEmpty).join(' · ');
+            return '- **$title**${details.isEmpty ? '' : ' — $details'}';
+          }).toList();
+          yield '$answer\n\n---\n**Documents retrouvés dans la base ExaLab :**\n${references.join('\n')}';
+        }
       } else {
         yield 'Le service mathématique a renvoyé une réponse inattendue. Réessaie.';
       }

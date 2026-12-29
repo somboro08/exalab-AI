@@ -10,10 +10,10 @@ Le RAG ne remplace pas le raisonnement mathématique. Il fournit à l'agent des 
 
 1. Les documents sont convertis en texte exploitable.
 2. La fonction protégée `ingest-math-documents` découpe le texte en passages avec chevauchement.
-3. Chaque passage est vectorisé avec `gemini-embedding-001` (768 dimensions).
+3. Chaque passage est vectorisé avec `gemini-embedding-2` (768 dimensions).
 4. Les passages et leurs métadonnées sont enregistrés dans `math_knowledge_chunks` (pgvector).
 5. À chaque question, `math-agent` vectorise la requête et appelle `match_math_knowledge`.
-6. Les meilleurs extraits sont injectés dans le contexte de Gemini 2.0 Flash avec leurs métadonnées de provenance.
+6. Les meilleurs extraits sont injectés dans le contexte de Gemini 4 Hydrogen avec leurs métadonnées de provenance.
 
 ## Déploiement Supabase
 

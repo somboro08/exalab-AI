@@ -17,9 +17,10 @@ ARG SUPABASE_URL
 ARG SUPABASE_ANON_KEY
 ARG GEMINI_API_KEY
 
-RUN test -n "$SUPABASE_URL" || (echo "SUPABASE_URL is required" && exit 1) && \
-    test -n "$SUPABASE_ANON_KEY" || (echo "SUPABASE_ANON_KEY is required" && exit 1) && \
-    test -n "$GEMINI_API_KEY" || (echo "GEMINI_API_KEY is required" && exit 1)
+RUN set -eu; \
+    test -n "$SUPABASE_URL" || { echo "SUPABASE_URL is required"; exit 1; }; \
+    test -n "$SUPABASE_ANON_KEY" || { echo "SUPABASE_ANON_KEY is required"; exit 1; }; \
+    test -n "$GEMINI_API_KEY" || { echo "GEMINI_API_KEY is required"; exit 1; }
 
 # flutter_dotenv is declared as a Flutter asset, so create it before compiling.
 RUN printf 'SUPABASE_URL=%s\nSUPABASE_ANON_KEY=%s\nGEMINI_API_KEY=%s\n' \

@@ -31,6 +31,9 @@ class _AuthScreenState extends State<AuthScreen> {
   late _Mode _mode;
   bool _busy = false, _obscure = true, _confirmationPending = false;
   bool _googleInitialized = false;
+  bool _googleReady = false;
+  static Future<void>? _googleInitialization;
+  static bool _oneTapRequested = false;
   String? _notice;
   bool _error = false;
   static const _googleClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
@@ -117,8 +120,10 @@ class _AuthScreenState extends State<AuthScreen> {
 
   Future<void> _initializeGoogle() async {
     try {
-      await GoogleSignIn.instance.initialize(clientId: _googleClientId.isEmpty ? null : _googleClientId);
+      _googleInitialization ??= GoogleSignIn.instance.initialize(clientId: _googleClientId.isEmpty ? null : _googleClientId);
+      await _googleInitialization;
       _googleInitialized = true;
+      if (mounted) setState(() => _googleReady = true);
       _googleSubscription = GoogleSignIn.instance.authenticationEvents.listen(
         (event) {
           if (event is GoogleSignInAuthenticationEventSignIn) {
@@ -128,8 +133,11 @@ class _AuthScreenState extends State<AuthScreen> {
         onError: (Object error) => _show(_genericError(error), error: true),
       );
       // Google One Tap is best-effort and can be suppressed by browser privacy settings.
-      final restore = GoogleSignIn.instance.attemptLightweightAuthentication();
-      if (restore != null) await restore;
+      if (!_oneTapRequested) {
+        _oneTapRequested = true;
+        final restore = GoogleSignIn.instance.attemptLightweightAuthentication();
+        if (restore != null) await restore;
+      }
     } catch (e) {
       _show(_genericError(e), error: true);
     }
@@ -282,7 +290,12 @@ class _AuthScreenState extends State<AuthScreen> {
                     if (kIsWeb)
                       ClipRRect(
                         borderRadius: BorderRadius.circular(13),
-                        child: SizedBox(height: 48, child: google_web.renderButton()),
+                        child: SizedBox(
+                          height: 48,
+                          child: _googleReady
+                              ? google_web.renderButton()
+                              : const Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))),
+                        ),
                       )
                     else
                       OutlinedButton(

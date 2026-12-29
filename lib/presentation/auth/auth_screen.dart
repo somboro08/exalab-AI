@@ -302,7 +302,7 @@ class _AuthScreenState extends State<AuthScreen> {
                               ? google_web.renderButton()
                               : _googleInitFailed
                                   ? const Center(child: Text('Connexion Google indisponible', style: TextStyle(color: Color(0xFF69756C))))
-                                  : const Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                                  : const Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))),
                         ),
                       )
                     else

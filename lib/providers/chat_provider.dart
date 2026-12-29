@@ -41,6 +41,7 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
   bool get isLoading => _isLoading;
 
   Future<void> loadSession(String sessionId) async {
+    if (_supabase.currentUser == null) return;
     _sessionId = sessionId;
     final messages = await _supabase.getChatMessages(sessionId);
     state = messages;
@@ -50,7 +51,7 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
     final title = firstMessage.length > 40
         ? '${firstMessage.substring(0, 37)}...'
         : firstMessage;
-    final id = await _supabase.createChatSession(userId, title);
+    final id = _supabase.currentUser == null ? _uuid.v4() : await _supabase.createChatSession(userId, title);
     _sessionId = id;
     state = [];
     return id;
@@ -64,9 +65,12 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
     List<File>? files,
     List<Uint8List>? images,
   }) async {
+    final canPersist = _supabase.currentUser != null;
     if (_sessionId == null) {
-      _sessionId = await _supabase.createChatSession(userId,
-          text.length > 40 ? '${text.substring(0, 37)}...' : text);
+      _sessionId = canPersist
+          ? await _supabase.createChatSession(userId,
+              text.length > 40 ? '${text.substring(0, 37)}...' : text)
+          : _uuid.v4();
     }
 
     // Add user message
@@ -79,7 +83,7 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
       createdAt: DateTime.now(),
     );
     state = [...state, userMsg];
-    await _supabase.saveChatMessage(userMsg);
+    if (canPersist) await _supabase.saveChatMessage(userMsg);
 
     // Add loading placeholder
     final loadingId = _uuid.v4();
@@ -131,7 +135,7 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
       // Persist assistant message
       if (mounted) {
         final assistantMsg = state.firstWhere((m) => m.id == loadingId);
-        await _supabase.saveChatMessage(assistantMsg);
+        if (canPersist) await _supabase.saveChatMessage(assistantMsg);
         debugPrint('CHAT: Assistant message persisted to Supabase');
       }
     } catch (e, stack) {

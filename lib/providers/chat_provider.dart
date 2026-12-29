@@ -35,6 +35,7 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
   final GeminiService _gemini;
   String? _sessionId;
   bool _isLoading = false;
+  bool _sessionIsPersisted = false;
 
   ChatMessagesNotifier(this._supabase, this._gemini) : super([]);
 
@@ -43,6 +44,7 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
   Future<void> loadSession(String sessionId) async {
     if (_supabase.currentUser == null) return;
     _sessionId = sessionId;
+    _sessionIsPersisted = true;
     final messages = await _supabase.getChatMessages(sessionId);
     state = messages;
   }
@@ -53,6 +55,7 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
         : firstMessage;
     final id = _supabase.currentUser == null ? _uuid.v4() : await _supabase.createChatSession(userId, title);
     _sessionId = id;
+    _sessionIsPersisted = _supabase.currentUser != null;
     state = [];
     return id;
   }
@@ -65,45 +68,75 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
     List<File>? files,
     List<Uint8List>? images,
   }) async {
+    if (_isLoading) return;
     final canPersist = _supabase.currentUser != null;
-    if (_sessionId == null) {
-      _sessionId = canPersist
-          ? await _supabase.createChatSession(userId,
-              text.length > 40 ? '${text.substring(0, 37)}...' : text)
-          : _uuid.v4();
-    }
+    final isNewSession = _sessionId == null;
+    final localSessionId = _sessionId ?? _uuid.v4();
+    _sessionId = localSessionId;
 
-    // Add user message
+    // Optimistic UI: render the user message before any network/database await.
     final userMsg = ChatMessage(
       id: _uuid.v4(),
-      sessionId: _sessionId!,
+      sessionId: localSessionId,
       role: MessageRole.user,
       content: text,
       attachments: files?.map((f) => f.path.split('/').last).toList() ?? [],
       createdAt: DateTime.now(),
     );
-    state = [...state, userMsg];
-    if (canPersist) await _supabase.saveChatMessage(userMsg);
-
-    // Add loading placeholder
     final loadingId = _uuid.v4();
-    state = [...state, ChatMessage(
-      id: loadingId, sessionId: _sessionId!,
-      role: MessageRole.assistant, content: '',
-      createdAt: DateTime.now(), isLoading: true,
-    )];
-
+    state = [
+      ...state,
+      userMsg,
+      ChatMessage(
+        id: loadingId,
+        sessionId: localSessionId,
+        role: MessageRole.assistant,
+        content: '',
+        createdAt: DateTime.now(),
+        isLoading: true,
+      ),
+    ];
     _isLoading = true;
-    debugPrint('CHAT: Sending message to Gemini. Session: $_sessionId');
 
     try {
-      String fullResponse = '';
+      if (canPersist && (isNewSession || !_sessionIsPersisted)) {
+        final title = text.length > 40 ? '${text.substring(0, 37)}...' : text;
+        final persistedSessionId = await _supabase.createChatSession(userId, title);
+        _sessionId = persistedSessionId;
+        _sessionIsPersisted = true;
+        state = state.map((message) => message.sessionId == localSessionId
+            ? ChatMessage(
+                id: message.id,
+                sessionId: persistedSessionId,
+                role: message.role,
+                content: message.content,
+                attachments: message.attachments,
+                createdAt: message.createdAt,
+                isLoading: message.isLoading,
+              )
+            : message).toList();
+      }
+
+      final activeSession = _sessionId!;
+      final persistedUserMessage = ChatMessage(
+        id: userMsg.id,
+        sessionId: activeSession,
+        role: userMsg.role,
+        content: userMsg.content,
+        attachments: userMsg.attachments,
+        createdAt: userMsg.createdAt,
+      );
+      if (canPersist) {
+        try {
+          await _supabase.saveChatMessage(persistedUserMessage);
+        } catch (e) {
+          debugPrint('CHAT: user message persistence failed (kept locally): $e');
+        }
+      }
+
       final historyForContext = state
           .where((m) => !m.isLoading && m.id != loadingId && m.id != userMsg.id)
           .toList();
-
-      debugPrint('CHAT: History context size: ${historyForContext.length}');
-
       final stream = _gemini.sendMessageStream(
         userMessage: text,
         history: historyForContext,
@@ -112,49 +145,54 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
         attachedFiles: files,
       );
 
+      String fullResponse = '';
       await for (final chunk in stream) {
         fullResponse += chunk;
         if (mounted) {
           state = [
             ...state.where((m) => m.id != loadingId),
             ChatMessage(
-              id: loadingId, sessionId: _sessionId!,
-              role: MessageRole.assistant, content: fullResponse,
+              id: loadingId,
+              sessionId: activeSession,
+              role: MessageRole.assistant,
+              content: fullResponse,
               createdAt: DateTime.now(),
             ),
           ];
         }
       }
-      
-      debugPrint('CHAT: Response received (length: ${fullResponse.length})');
 
-      if (fullResponse.isEmpty) {
-         debugPrint('CHAT WARNING: Gemini returned an empty response');
-         fullResponse = 'Désolé, je n\'ai pas pu générer de réponse. Réessaie avec une autre question.';
+      if (fullResponse.trim().isEmpty) {
+        fullResponse = 'Je n’ai pas reçu de réponse exploitable. Réessaie avec une question reformulée.';
+        if (mounted) {
+          state = [
+            ...state.where((m) => m.id != loadingId),
+            ChatMessage(id: loadingId, sessionId: activeSession,
+              role: MessageRole.assistant, content: fullResponse, createdAt: DateTime.now()),
+          ];
+        }
       }
 
-      // Persist assistant message
-      if (mounted) {
-        final assistantMsg = state.firstWhere((m) => m.id == loadingId);
-        if (canPersist) await _supabase.saveChatMessage(assistantMsg);
-        debugPrint('CHAT: Assistant message persisted to Supabase');
+      if (canPersist && mounted) {
+        final assistantMessage = state.firstWhere((m) => m.id == loadingId);
+        try {
+          await _supabase.saveChatMessage(assistantMessage);
+        } catch (e) {
+          debugPrint('CHAT: assistant message persistence failed (kept locally): $e');
+        }
       }
     } catch (e, stack) {
-      debugPrint('CHAT CRITICAL ERROR: $e');
-      debugPrint('STACKTRACE: $stack');
-      
+      debugPrint('CHAT ERROR: $e');
+      debugPrint('CHAT STACK: $stack');
       if (mounted) {
-        String errorMsg = '❌ Erreur de connexion au mentor IA.';
-        if (e.toString().contains('SocketException')) {
-          errorMsg = '❌ Problème de connexion internet. Vérifie ton réseau.';
-        }
-
+        final message = _chatErrorMessage(e);
         state = [
           ...state.where((m) => m.id != loadingId),
           ChatMessage(
-            id: loadingId, sessionId: _sessionId!,
+            id: loadingId,
+            sessionId: _sessionId!,
             role: MessageRole.assistant,
-            content: errorMsg,
+            content: message,
             createdAt: DateTime.now(),
           ),
         ];
@@ -164,8 +202,32 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
     }
   }
 
+  String _chatErrorMessage(Object error) {
+    final value = error.toString().toLowerCase();
+    if (value.contains('429') || value.contains('quota') || value.contains('resource_exhausted')) {
+      return 'Le quota de requêtes IA est momentanément atteint. Attends un peu puis réessaie.';
+    }
+    if (value.contains('402') || value.contains('insufficient_funds') || value.contains('insufficient balance')) {
+      return 'Le crédit disponible est insuffisant pour cette requête. Recharge ton solde ou réessaie plus tard.';
+    }
+    if (value.contains('401') || value.contains('unauthorized') || value.contains('invalid api key')) {
+      return 'Le service IA n’a pas accepté l’authentification. Réessaie plus tard ou contacte le support.';
+    }
+    if (value.contains('timeout') || value.contains('timed out')) {
+      return 'Le service met trop de temps à répondre. Ta question est conservée ; réessaie dans un instant.';
+    }
+    if (value.contains('socketexception') || value.contains('network') || value.contains('connection')) {
+      return 'Connexion interrompue. Vérifie ton réseau puis renvoie ta question.';
+    }
+    if (value.contains('500') || value.contains('502') || value.contains('503') || value.contains('server')) {
+      return 'Le service IA rencontre un problème temporaire. Réessaie dans quelques instants.';
+    }
+    return 'Une erreur est survenue pendant la génération. Ton message reste visible dans la conversation ; tu peux réessayer.';
+  }
+
   void clearSession() {
     _sessionId = null;
+    _sessionIsPersisted = false;
     state = [];
   }
 

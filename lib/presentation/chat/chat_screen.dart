@@ -220,7 +220,6 @@ Pour chaque résolution, je m'efforce de présenter les notions et propriétés 
               ),
             ),
           ),
-
           if (_attachedFiles.isNotEmpty)
             Center(
               child: ConstrainedBox(
@@ -230,48 +229,40 @@ Pour chaque résolution, je m'efforce de présenter les notions et propriétés 
                   color: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: _attachedFiles.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
-                itemBuilder: (_, i) {
-                  final file = _attachedFiles[i];
-                  final name = file.path.split('/').last;
-                  return Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: AppColors.primarySurface,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.attach_file,
-                            size: 15, color: AppColors.primary),
-                        const SizedBox(width: 6),
-                        Text(
-                          name.length > 20
-                              ? '${name.substring(0, 17)}...'
-                              : name,
-                          style: const TextStyle(
-                              fontSize: 13, color: AppColors.primary),
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _attachedFiles.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    itemBuilder: (_, i) {
+                      final file = _attachedFiles[i];
+                      final name = file.path.split('/').last;
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: AppColors.primarySurface,
+                          borderRadius: BorderRadius.circular(20),
                         ),
-                        const SizedBox(width: 6),
-                        GestureDetector(
-                          onTap: () =>
-                              setState(() => _attachedFiles.removeAt(i)),
-                          child: const Icon(Icons.close,
-                              size: 15, color: AppColors.primaryMid),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.attach_file, size: 15, color: AppColors.primary),
+                            const SizedBox(width: 6),
+                            Text(
+                              name.length > 20 ? '${name.substring(0, 17)}...' : name,
+                              style: const TextStyle(fontSize: 13, color: AppColors.primary),
+                            ),
+                            const SizedBox(width: 6),
+                            GestureDetector(
+                              onTap: () => setState(() => _attachedFiles.removeAt(i)),
+                              child: const Icon(Icons.close, size: 15, color: AppColors.primaryMid),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                  );
-                },
+                      );
+                    },
                   ),
                 ),
               ),
             ),
-
           _GrokInputBar(
             controller: _inputController,
             isLoading: isLoading,
@@ -279,11 +270,8 @@ Pour chaque résolution, je m'efforce de présenter les notions et propriétés 
             onPickFile: _pickFile,
             onPickImage: _pickImage,
           ),
-          ],
-          ),
-        ),
+        ],
       ),
-    );
   }
 }
 
@@ -596,96 +584,95 @@ class _GrokInputBar extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 900),
           child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          GestureDetector(
-            onTap: () {
-              showModalBottomSheet(
-                context: context,
-                shape: const RoundedRectangleBorder(
-                  borderRadius:
-                      BorderRadius.vertical(top: Radius.circular(16)),
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              GestureDetector(
+                onTap: () {
+                  showModalBottomSheet(
+                    context: context,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+                    ),
+                    builder: (_) => SafeArea(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ListTile(
+                            leading: const Icon(Icons.photo_camera_outlined),
+                            title: const Text('Prendre une photo'),
+                            onTap: () {
+                              Navigator.pop(context);
+                              onPickImage();
+                            },
+                          ),
+                          ListTile(
+                            leading: const Icon(Icons.attach_file_rounded),
+                            title: const Text('Joindre un fichier'),
+                            onTap: () {
+                              Navigator.pop(context);
+                              onPickFile();
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+                child: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF0F0F0),
+                    borderRadius: BorderRadius.circular(21),
+                  ),
+                  child: const Icon(Icons.add, size: 22, color: Color(0xFF555555)),
                 ),
-                builder: (_) => SafeArea(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ListTile(
-                        leading: const Icon(Icons.photo_camera_outlined),
-                        title: const Text('Prendre une photo'),
-                        onTap: () {
-                          Navigator.pop(context);
-                          onPickImage();
-                        },
-                      ),
-                      ListTile(
-                        leading: const Icon(Icons.attach_file_rounded),
-                        title: const Text('Joindre un fichier'),
-                        onTap: () {
-                          Navigator.pop(context);
-                          onPickFile();
-                        },
-                      ),
-                    ],
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Container(
+                  constraints: const BoxConstraints(maxHeight: 160),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF5F5F5),
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: TextField(
+                    controller: controller,
+                    maxLines: 5,
+                    minLines: 1,
+                    textCapitalization: TextCapitalization.sentences,
+                    style: const TextStyle(fontSize: 15.5, height: 1.4),
+                    decoration: const InputDecoration(
+                      hintText: 'Posez une question…',
+                      hintStyle: TextStyle(color: Color(0xFF999999), fontSize: 15.5),
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                    ),
+                    onSubmitted: (_) => onSend(),
                   ),
                 ),
-              );
-            },
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF0F0F0),
-                borderRadius: BorderRadius.circular(20),
               ),
-              child: const Icon(Icons.add, size: 22, color: Color(0xFF555555)),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Container(
-              constraints: const BoxConstraints(maxHeight: 140),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF5F5F5),
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: TextField(
-                controller: controller,
-                maxLines: 5,
-                minLines: 1,
-                textCapitalization: TextCapitalization.sentences,
-                style: const TextStyle(fontSize: 15.5, height: 1.4),
-                decoration: const InputDecoration(
-                  hintText: 'Posez une question…',
-                  hintStyle:
-                      TextStyle(color: Color(0xFF999999), fontSize: 15.5),
-                  border: InputBorder.none,
-                  contentPadding:
-                      EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+              const SizedBox(width: 10),
+              GestureDetector(
+                onTap: isLoading ? null : onSend,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: isLoading ? const Color(0xFFE0E0E0) : AppColors.primary,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    isLoading ? Icons.stop_rounded : Icons.arrow_upward_rounded,
+                    color: isLoading ? const Color(0xFF666666) : Colors.white,
+                    size: 20,
+                  ),
                 ),
-                onSubmitted: (_) => onSend(),
               ),
-            ),
+            ],
           ),
-          const SizedBox(width: 8),
-          GestureDetector(
-            onTap: isLoading ? null : onSend,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: isLoading ? const Color(0xFFE0E0E0) : AppColors.primary,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                isLoading ? Icons.stop_rounded : Icons.arrow_upward_rounded,
-                color: isLoading ? const Color(0xFF666666) : Colors.white,
-                size: 20,
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

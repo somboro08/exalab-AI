@@ -1,218 +1,282 @@
-// ============================================================
-// presentation/auth/auth_screen.dart
-// ============================================================
+import 'dart:async';
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:go_router/go_router.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../core/constants/app_colors.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../../data/services/supabase_service.dart';
 
-class AuthScreen extends ConsumerStatefulWidget {
+enum _Mode { login, signup, forgot, recovery }
+
+class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
   @override
-  ConsumerState<AuthScreen> createState() => _AuthScreenState();
+  State<AuthScreen> createState() => _AuthScreenState();
 }
 
-class _AuthScreenState extends ConsumerState<AuthScreen> {
-  bool _isLogin = true;
-  final _emailCtrl = TextEditingController();
-  final _passCtrl = TextEditingController();
-  bool _loading = false;
-  bool _obscure = true;
+class _AuthScreenState extends State<AuthScreen> {
+  final _service = SupabaseService();
+  final _formKey = GlobalKey<FormState>();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _confirm = TextEditingController();
+  StreamSubscription<AuthState>? _subscription;
+  _Mode _mode = _Mode.login;
+  bool _busy = false, _obscure = true, _confirmationPending = false;
+  bool _googleInitialized = false;
+  String? _notice;
+  bool _error = false;
+  static const _googleClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
 
-  Future<void> _submit(BuildContext context) async {
-    final email = _emailCtrl.text.trim();
-    final password = _passCtrl.text.trim();
+  @override
+  void initState() {
+    super.initState();
+    _subscription = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
+      if (!mounted) return;
+      if (state.event == AuthChangeEvent.passwordRecovery) {
+        setState(() { _mode = _Mode.recovery; _notice = 'Choisis ton nouveau mot de passe.'; });
+      } else if (state.event == AuthChangeEvent.signedIn && _mode != _Mode.recovery) {
+        context.go('/chat');
+      }
+    });
+  }
 
-    if (email.isEmpty || password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Veuillez remplir tous les champs')),
-      );
-      return;
-    }
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    _email.dispose(); _password.dispose(); _confirm.dispose();
+    super.dispose();
+  }
 
-    setState(() => _loading = true);
+  void _setMode(_Mode mode) => setState(() {
+    _mode = mode; _notice = null; _error = false; _confirmationPending = false;
+    _password.clear(); _confirm.clear();
+  });
+
+  void _show(String message, {bool error = false}) {
+    if (mounted) setState(() { _notice = message; _error = error; });
+  }
+
+  Future<void> _submit() async {
+    if (_busy || !(_formKey.currentState?.validate() ?? false)) return;
+    setState(() => _busy = true);
     try {
-      final service = SupabaseService();
-      debugPrint('Attempting auth: email=$email, isLogin=$_isLogin');
-      
-      if (_isLogin) {
-        await service.signIn(email: email, password: password);
-        debugPrint('Sign in successful');
-      } else {
-        await service.signUp(email: email, password: password);
-        debugPrint('Sign up successful');
-      }
-
-      if (mounted) {
-        final user = service.currentUser;
-        debugPrint('Current user after auth: ${user?.id}');
-        
-        if (user != null) {
-          debugPrint('Fetching profile for user: ${user.id}');
-          final profile = await service.getProfile(user.id);
-          debugPrint('Profile data: $profile');
-          
-          if (mounted) {
-            if (profile == null || !(profile['onboarding_complete'] ?? false)) {
-              debugPrint('Onboarding incomplete or profile missing, navigating to role-select');
-              context.go('/role-select');
-            } else {
-              final role = profile['role'];
-              debugPrint('Onboarding complete, navigating to home for role: $role');
-              context.go(role == 'teacher' ? '/teacher' : '/student');
-            }
+      switch (_mode) {
+        case _Mode.login:
+          final response = await _service.signIn(email: _email.text, password: _password.text);
+          if (response.session != null && mounted) context.go('/chat');
+          break;
+        case _Mode.signup:
+          final response = await _service.signUp(email: _email.text, password: _password.text);
+          if (!mounted) return;
+          if (response.session != null) {
+            context.go('/chat');
+          } else {
+            setState(() => _confirmationPending = true);
+            _show('Compte créé. Ouvre l’e-mail de confirmation et clique sur le lien avant de te connecter.');
           }
-        }
+          break;
+        case _Mode.forgot:
+          await _service.sendPasswordReset(_email.text);
+          _show('Si un compte correspond à cette adresse, un lien de réinitialisation vient de lui être envoyé. Vérifie aussi les spams.');
+          break;
+        case _Mode.recovery:
+          await _service.updatePassword(_password.text);
+          _setMode(_Mode.login);
+          _show('Mot de passe modifié avec succès. Tu peux maintenant te connecter.');
+          break;
       }
+    } on AuthException catch (e) {
+      _show(_authError(e), error: true);
     } catch (e) {
-      debugPrint('AUTH ERROR: $e');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erreur: $e')),
-        );
-      }
+      _show(_genericError(e), error: true);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() => _busy = false);
     }
   }
+
+  Future<void> _resend() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await _service.resendSignupConfirmation(_email.text);
+      _show('Un nouveau lien de confirmation a été envoyé. Vérifie ta boîte de réception et tes spams.');
+    } catch (e) { _show(_genericError(e), error: true); }
+    finally { if (mounted) setState(() => _busy = false); }
+  }
+
+  Future<void> _google() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      if (!_googleInitialized) {
+        await GoogleSignIn.instance.initialize(clientId: _googleClientId.isEmpty ? null : _googleClientId);
+        _googleInitialized = true;
+      }
+      // authenticate() uses Google's interactive account chooser popup on Web.
+      final account = await GoogleSignIn.instance.authenticate();
+      final token = account.authentication.idToken;
+      if (token == null || token.isEmpty) throw const AuthException('Google n’a pas retourné de jeton.');
+      await _service.signInWithGoogleIdToken(token);
+      if (mounted) context.go('/chat');
+    } on AuthException catch (e) { _show(_authError(e), error: true); }
+    catch (e) { _show(_genericError(e), error: true); }
+    finally { if (mounted) setState(() => _busy = false); }
+  }
+
+  String _authError(AuthException e) {
+    final s = '${e.code ?? ''} ${e.message}'.toLowerCase();
+    if (s.contains('invalid_login_credentials') || s.contains('invalid_credentials')) return 'Adresse e-mail ou mot de passe incorrect.';
+    if (s.contains('email_not_confirmed')) return 'Adresse non confirmée. Ouvre l’e-mail de validation ou demande un nouvel envoi.';
+    if (s.contains('user_already_exists')) return 'Un compte existe déjà avec cette adresse. Connecte-toi.';
+    if (s.contains('weak_password')) return 'Mot de passe trop faible : utilise au moins 8 caractères.';
+    if (s.contains('rate_limit') || s.contains('too many requests')) return 'Trop de tentatives. Patiente quelques minutes.';
+    if (s.contains('signup_disabled')) return 'Les inscriptions sont temporairement désactivées.';
+    if (s.contains('network') || s.contains('socket') || s.contains('connection')) return 'Connexion impossible. Vérifie ton réseau.';
+    return e.message.isNotEmpty ? e.message : 'Erreur d’authentification. Réessaie.';
+  }
+
+  String _genericError(Object e) {
+    final s = e.toString().toLowerCase();
+    if (s.contains('popup') || s.contains('cancel')) return 'Fenêtre Google fermée ou bloquée. Autorise les pop-ups puis réessaie.';
+    if (s.contains('network') || s.contains('socket') || s.contains('connection')) return 'Connexion impossible. Vérifie ton réseau.';
+    if (s.contains('client_id') || s.contains('client id')) return 'Google Sign-In doit être configuré avec GOOGLE_WEB_CLIENT_ID.';
+    return 'Une erreur inattendue est survenue. Réessaie dans un instant.';
+  }
+
+  String get _title => switch (_mode) {
+    _Mode.login => 'Content de te revoir',
+    _Mode.signup => 'Créer ton compte',
+    _Mode.forgot => 'Mot de passe oublié ?',
+    _Mode.recovery => 'Nouveau mot de passe',
+  };
+  String get _subtitle => switch (_mode) {
+    _Mode.login => 'Connecte-toi pour retrouver tes conversations.',
+    _Mode.signup => 'Crée ton espace ExaLab en quelques instants.',
+    _Mode.forgot => 'Nous t’enverrons un lien sécurisé par e-mail.',
+    _Mode.recovery => 'Choisis un mot de passe robuste.',
+  };
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final size = MediaQuery.of(context).size;
-
+    final needsPassword = _mode != _Mode.forgot;
+    final showGoogle = _mode == _Mode.login || _mode == _Mode.signup;
     return Scaffold(
-      backgroundColor: AppColors.cream,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: size.height - 100),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 32),
-
-                // Logo
-                Row(children: [
-                  Container(
-                    width: 52, height: 52,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: const Center(
-                      child: Image(
-                        image: AssetImage('assets/icons/logo.png'),
-                        width: 32,
-                        height: 32,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('ExaLab', style: theme.textTheme.displayMedium?.copyWith(
-                      color: AppColors.primary,
-                    )),
-                    Text('Mentor IA pour le Bénin', style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
-                    )),
-                  ]),
-                ]).animate().fadeIn(delay: 100.ms),
-
-                const SizedBox(height: 48),
-
-                Text(
-                  _isLogin ? 'Connexion' : 'Créer un compte',
-                  style: theme.textTheme.displayMedium,
-                ).animate().fadeIn(delay: 200.ms),
+      backgroundColor: const Color(0xFFF8FAF8),
+      body: Stack(fit: StackFit.expand, children: [
+        const Positioned(left: -100, bottom: -140, child: _Glow(size: 360, color: Color(0x6635A85A))),
+        const Positioned(right: -100, bottom: -100, child: _Glow(size: 340, color: Color(0x66F59A23))),
+        const Positioned(left: 170, bottom: -230, child: _Glow(size: 420, color: Color(0x4435A85A))),
+        SafeArea(child: Center(child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(30, 32, 30, 28),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: .93),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: Colors.white),
+                boxShadow: const [BoxShadow(color: Color(0x120F2416), blurRadius: 36, offset: Offset(0, 16))],
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                const Icon(Icons.functions_rounded, size: 36, color: Color(0xFF25834A)),
+                const SizedBox(height: 14),
+                Text(_title, textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w700, color: Color(0xFF17251B))),
                 const SizedBox(height: 8),
-                Text(
-                  _isLogin
-                      ? 'Accède à ton mentor IA personnalisé'
-                      : 'Rejoins la communauté ExaLab',
-                  style: theme.textTheme.bodyLarge?.copyWith(color: AppColors.textSecondary),
-                ).animate().fadeIn(delay: 300.ms),
-
-                const SizedBox(height: 32),
-
-                // Email field
-                TextField(
-                  controller: _emailCtrl,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    labelText: 'Adresse e-mail',
-                    prefixIcon: Icon(Icons.email_outlined, color: AppColors.primaryMid, size: 20),
-                  ),
-                ).animate().fadeIn(delay: 400.ms).slideY(begin: 0.1),
-                const SizedBox(height: 16),
-
-                // Password field
-                TextField(
-                  controller: _passCtrl,
-                  obscureText: _obscure,
-                  decoration: InputDecoration(
-                    labelText: 'Mot de passe',
-                    prefixIcon: const Icon(Icons.lock_outline, color: AppColors.primaryMid, size: 20),
-                    suffixIcon: IconButton(
-                      icon: Icon(_obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                          color: AppColors.grey400, size: 20),
-                      onPressed: () => setState(() => _obscure = !_obscure),
+                Text(_subtitle, textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 14, height: 1.45, color: Color(0xFF69756C))),
+                const SizedBox(height: 22),
+                if (_notice != null) ...[
+                  Container(padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: _error ? const Color(0xFFFFF1F0) : const Color(0xFFEAF7EE), borderRadius: BorderRadius.circular(12)),
+                    child: Text(_notice!, style: TextStyle(fontSize: 13, height: 1.4, color: _error ? const Color(0xFFB42318) : const Color(0xFF216B3B)))),
+                  const SizedBox(height: 14),
+                ],
+                if (_confirmationPending) ...[
+                  OutlinedButton.icon(onPressed: _busy ? null : _resend, icon: const Icon(Icons.mark_email_unread_outlined), label: const Text('Renvoyer l’e-mail de confirmation')),
+                  TextButton(onPressed: () => _setMode(_Mode.login), child: const Text('Retour à la connexion')),
+                ] else ...[
+                  Form(key: _formKey, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    if (_mode != _Mode.recovery)
+                      TextFormField(controller: _email, keyboardType: TextInputType.emailAddress,
+                        autofillHints: const [AutofillHints.email],
+                        decoration: _decoration('Adresse e-mail', Icons.mail_outline_rounded),
+                        validator: (v) => _mode == _Mode.recovery ? null : (v == null || !v.contains('@') || !v.contains('.') ? 'Adresse e-mail invalide.' : null)),
+                    if (needsPassword) ...[
+                      if (_mode != _Mode.recovery) const SizedBox(height: 14),
+                      TextFormField(controller: _password, obscureText: !_obscure,
+                        autofillHints: _mode == _Mode.login ? const [AutofillHints.password] : const [AutofillHints.newPassword],
+                        decoration: _decoration('Mot de passe', Icons.lock_outline_rounded).copyWith(
+                          suffixIcon: IconButton(onPressed: () => setState(() => _obscure = !_obscure),
+                            icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined))),
+                        validator: (v) => v == null || v.length < 8 ? '8 caractères minimum.' : null),
+                    ],
+                    if (_mode == _Mode.signup || _mode == _Mode.recovery) ...[
+                      const SizedBox(height: 14),
+                      TextFormField(controller: _confirm, obscureText: !_obscure,
+                        decoration: _decoration('Confirmer le mot de passe', Icons.lock_reset_rounded),
+                        validator: (v) => v != _password.text ? 'Les mots de passe ne correspondent pas.' : null),
+                    ],
+                    if (_mode == _Mode.login) Align(alignment: Alignment.centerRight,
+                      child: TextButton(onPressed: () => _setMode(_Mode.forgot), child: const Text('Mot de passe oublié ?'))),
+                    const SizedBox(height: 10),
+                    SizedBox(height: 50, child: FilledButton(
+                      onPressed: _busy ? null : _submit,
+                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF25834A), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13))),
+                      child: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : Text(switch (_mode) { _Mode.login => 'Se connecter', _Mode.signup => 'Créer mon compte', _Mode.forgot => 'Envoyer le lien', _Mode.recovery => 'Mettre à jour' }),
+                    )),
+                  ])),
+                  if (showGoogle) ...[
+                    const SizedBox(height: 18),
+                    const Row(children: [Expanded(child: Divider()), Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: Text('ou', style: TextStyle(color: Color(0xFF8A948C)))), Expanded(child: Divider())]),
+                    const SizedBox(height: 18),
+                    OutlinedButton(
+                      onPressed: _busy ? null : _google,
+                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), side: const BorderSide(color: Color(0xFFDDE3DE)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13))),
+                      child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Text('G', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: Color(0xFF4285F4))),
+                        SizedBox(width: 10), Text('Continuer avec Google', style: TextStyle(color: Color(0xFF26332A), fontWeight: FontWeight.w600)),
+                      ]),
                     ),
-                  ),
-                ).animate().fadeIn(delay: 450.ms).slideY(begin: 0.1),
-
-                if (_isLogin) ...[
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: () {},
-                      child: const Text('Mot de passe oublié ?'),
-                    ),
-                  ),
-                ] else
-                  const SizedBox(height: 24),
-
-                // Submit button
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: _loading ? null : () => _submit(context),
-                    child: _loading
-                        ? const SizedBox(
-                            width: 20, height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation(Colors.white)),
-                          )
-                        : Text(_isLogin ? 'Se connecter' : 'S\'inscrire'),
-                  ),
-                ).animate().fadeIn(delay: 500.ms),
-
-                const SizedBox(height: 24),
-
-                // Toggle login/register
-                Center(
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text(
-                      _isLogin ? 'Pas encore de compte ?' : 'Déjà un compte ?',
-                      style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-                    ),
-                    TextButton(
-                      onPressed: () => setState(() => _isLogin = !_isLogin),
-                      child: Text(_isLogin ? 'S\'inscrire' : 'Se connecter'),
-                    ),
-                  ]),
-                ).animate().fadeIn(delay: 600.ms),
-
-                const SizedBox(height: 32),
-              ],
+                    const SizedBox(height: 18),
+                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Text(_mode == _Mode.login ? 'Pas encore de compte ? ' : 'Tu as déjà un compte ?',
+                        style: const TextStyle(color: Color(0xFF68746B), fontSize: 13)),
+                      GestureDetector(onTap: () => _setMode(_mode == _Mode.login ? _Mode.signup : _Mode.login),
+                        child: Text(_mode == _Mode.login ? 'Créer un compte' : 'Se connecter',
+                          style: const TextStyle(color: Color(0xFF25834A), fontWeight: FontWeight.w700, fontSize: 13))),
+                    ]),
+                  ] else if (_mode == _Mode.forgot)
+                    TextButton(onPressed: () => _setMode(_Mode.login), child: const Text('Retour à la connexion')),
+                ],
+              ]),
             ),
           ),
-        ),
-      ),
+        ))),
+      ]),
     );
   }
+
+  InputDecoration _decoration(String label, IconData icon) => InputDecoration(
+    labelText: label, prefixIcon: Icon(icon, size: 19), filled: true, fillColor: const Color(0xFFF7F9F7),
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: Color(0xFFE4EAE5))),
+    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: Color(0xFFE4EAE5))),
+    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: const BorderSide(color: Color(0xFF25834A), width: 1.4)),
+  );
+}
+
+class _Glow extends StatelessWidget {
+  final double size;
+  final Color color;
+  const _Glow({required this.size, required this.color});
+  @override
+  Widget build(BuildContext context) => ImageFiltered(
+    imageFilter: ImageFilter.blur(sigmaX: 48, sigmaY: 48),
+    child: Transform.rotate(angle: -.35, child: Container(width: size, height: size,
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(size * .25)))),
+  );
 }

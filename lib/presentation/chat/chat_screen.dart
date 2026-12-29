@@ -653,6 +653,10 @@ class _GrokInputBar extends StatelessWidget {
                   ),
                 ),
               ),
+              if (isLoading) ...[
+                const Text('Envoi…', style: TextStyle(fontSize: 12, color: Color(0xFF7B847D))),
+                const SizedBox(width: 8),
+              ],
               const SizedBox(width: 10),
               GestureDetector(
                 onTap: isLoading ? null : onSend,

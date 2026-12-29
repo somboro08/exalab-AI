@@ -5,9 +5,9 @@ FROM ghcr.io/cirruslabs/flutter:3.35.0 AS build
 
 WORKDIR /app
 
-# Resolve exactly the dependency versions committed in pubspec.lock.
+# Resolve dependencies, including the Google Sign-In platform implementation.
 COPY pubspec.yaml pubspec.lock ./
-RUN flutter pub get --enforce-lockfile
+RUN flutter pub get
 
 COPY . .
 

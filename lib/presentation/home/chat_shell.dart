@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../core/constants/app_colors.dart';
 import '../../providers/chat_provider.dart';
+import '../../providers/auth_provider.dart';
 import '../chat/chat_screen.dart';
 
 class ChatShell extends ConsumerStatefulWidget {
@@ -34,7 +36,7 @@ class _ChatShellState extends ConsumerState<ChatShell> {
     ],
   );
 
-  Widget _sidebar({bool drawer = false}) => SafeArea(
+  Widget _sidebar({bool drawer = false, bool authenticated = false}) => SafeArea(
     child: Container(
       width: drawer ? 288 : 260,
       color: Colors.white,
@@ -65,6 +67,18 @@ class _ChatShellState extends ConsumerState<ChatShell> {
             child: Text('Un agent IA dédié à la résolution claire et méthodique de tes exercices de mathématiques.', style: TextStyle(fontSize: 13, height: 1.5, color: Color(0xFF777777))),
           ),
           const Spacer(),
+          if (!authenticated)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => context.go('/auth'),
+                  icon: const Icon(Icons.person_outline_rounded, size: 18),
+                  label: const Text('Se connecter / Créer un compte'),
+                ),
+              ),
+            ),
           const Divider(height: 1, color: Color(0xFFEEEEEE)),
           const Padding(
             padding: EdgeInsets.all(16),
@@ -82,12 +96,13 @@ class _ChatShellState extends ConsumerState<ChatShell> {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 1024;
+    final authenticated = ref.watch(currentUserProvider) != null;
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: const Color(0xFFF7F7F8),
-      drawer: wide ? null : Drawer(child: _sidebar(drawer: true)),
+      drawer: wide ? null : Drawer(child: _sidebar(drawer: true, authenticated: authenticated)),
       body: Row(children: [
-        if (wide) _sidebar(),
+        if (wide) _sidebar(authenticated: authenticated),
         Expanded(child: ChatScreen(key: ValueKey(_chatEpoch), onOpenMenu: wide ? null : () => _scaffoldKey.currentState?.openDrawer())),
       ]),
     );

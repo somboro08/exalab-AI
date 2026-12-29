@@ -81,7 +81,7 @@ Deno.serve(async (request) => {
         filter_level: typeof body?.level === "string" ? body.level : null,
       });
       if (error) throw error;
-      retrieved = Array.isArray(data) ? data : [];
+      retrieved = Array.isArray(data) ? data.filter((item: any) => Number(item?.similarity ?? 0) >= 0.45) : [];
     } catch (error) {
       console.error("RAG retrieval unavailable:", error);
       // The math agent remains usable when the knowledge base is empty or not migrated yet.

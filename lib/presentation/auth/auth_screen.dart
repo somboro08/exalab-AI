@@ -32,6 +32,7 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _busy = false, _obscure = true, _confirmationPending = false;
   bool _googleInitialized = false;
   bool _googleReady = false;
+  bool _googleInitFailed = false;
   static Future<void>? _googleInitialization;
   static bool _oneTapRequested = false;
   String? _notice;
@@ -139,6 +140,7 @@ class _AuthScreenState extends State<AuthScreen> {
         if (restore != null) await restore;
       }
     } catch (e) {
+      if (mounted) setState(() => _googleInitFailed = true);
       _show(_genericError(e), error: true);
     }
   }
@@ -163,14 +165,18 @@ class _AuthScreenState extends State<AuthScreen> {
     setState(() => _busy = true);
     try {
       if (!_googleInitialized) {
-        await GoogleSignIn.instance.initialize(clientId: _googleClientId.isEmpty ? null : _googleClientId);
+        _googleInitialization ??= GoogleSignIn.instance.initialize(clientId: _googleClientId.isEmpty ? null : _googleClientId);
+        await _googleInitialization;
         _googleInitialized = true;
       }
       if (!GoogleSignIn.instance.supportsAuthenticate()) {
         throw AuthException('Cette plateforme ne prend pas en charge le sélecteur Google personnalisé.');
       }
       final account = await GoogleSignIn.instance.authenticate();
-      await _completeGoogleSignIn(account.authentication.idToken);
+      final token = account.authentication.idToken;
+      if (token == null || token.isEmpty) throw AuthException('Google n’a pas retourné de jeton.');
+      await _service.signInWithGoogleIdToken(token);
+      if (mounted) context.go('/chat');
     } on AuthException catch (e) {
       _show(_authError(e), error: true);
     } catch (e) {
@@ -294,7 +300,9 @@ class _AuthScreenState extends State<AuthScreen> {
                           height: 48,
                           child: _googleReady
                               ? google_web.renderButton()
-                              : const Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))),
+                              : _googleInitFailed
+                                  ? const Center(child: Text('Connexion Google indisponible', style: TextStyle(color: Color(0xFF69756C))))
+                                  : const Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
                         ),
                       )
                     else

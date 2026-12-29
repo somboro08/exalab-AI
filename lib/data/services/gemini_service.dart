@@ -54,7 +54,7 @@ Les exercices peuvent provenir du collège, du lycée, de l'université, de TD, 
 
 ## Exigences de rédaction
 
-- Utilise le LaTeX pour toutes les expressions mathématiques : inline avec \\$...\\$ et blocs avec \\$\\$...\\$\\$.
+- Utilise le LaTeX pour toutes les expressions mathématiques : inline avec \$...\$ et blocs avec \$\$...\$\$.
 - Utilise des titres courts et des étapes numérotées pour les solutions longues.
 - Sois explicite sur les hypothèses, domaines de définition, signes, unités et conditions d'application.
 - Ne remplace pas une démonstration par « on sait que », « clairement » ou « il est évident » lorsqu'une justification est nécessaire.

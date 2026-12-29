@@ -115,7 +115,7 @@ jobs:
         run: |
           flutter build apk --release --no-tree-shake-icons \
             --dart-define=SUPABASE_URL=${{ env.SUPABASE_URL }} \
-            --dart-define=SUPABASE_ANON_KEY=${{ env.SUPABASE_ANON_KEY }} \
+            --dart-define=SUPABASE_ANON_KEY=${{ env.SUPABASE_ANON_KEY }}
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -155,7 +155,7 @@ jobs:
         run: |
           flutter build web --release \
             --dart-define=SUPABASE_URL=${{ env.SUPABASE_URL }} \
-            --dart-define=SUPABASE_ANON_KEY=${{ env.SUPABASE_ANON_KEY }} \
+            --dart-define=SUPABASE_ANON_KEY=${{ env.SUPABASE_ANON_KEY }}
 
       - name: Upload Web artifact
         uses: actions/upload-artifact@v4

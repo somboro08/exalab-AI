@@ -16,7 +16,6 @@ class AppTheme {
         onPrimary: AppColors.white,
         secondary: AppColors.primaryLight,
         surface: AppColors.white,
-        background: AppColors.cream,
         error: AppColors.error,
       ),
       scaffoldBackgroundColor: AppColors.cream,
@@ -39,7 +38,6 @@ class AppTheme {
         titleMedium: GoogleFonts.dmSans(
           fontSize: 16, fontWeight: FontWeight.w500, color: AppColors.textPrimary,
         ),
-        // Chat body text - significantly larger & more airy
         bodyLarge: GoogleFonts.dmSans(
           fontSize: 17, fontWeight: FontWeight.w400, color: AppColors.textPrimary, height: 1.65,
         ),
@@ -122,7 +120,7 @@ class AppTheme {
         hintStyle: GoogleFonts.dmSans(color: AppColors.textDisabled, fontSize: 15),
         labelStyle: GoogleFonts.dmSans(color: AppColors.textSecondary, fontSize: 14),
       ),
-      cardTheme: CardThemeData(
+      cardTheme: CardTheme(
         color: AppColors.white,
         elevation: 0,
         shape: RoundedRectangleBorder(
@@ -146,7 +144,7 @@ class AppTheme {
         elevation: 0,
         type: BottomNavigationBarType.fixed,
       ),
-      tabBarTheme: TabBarThemeData(
+      tabBarTheme: TabBarTheme(
         labelColor: AppColors.primary,
         unselectedLabelColor: AppColors.textSecondary,
         indicator: const UnderlineTabIndicator(

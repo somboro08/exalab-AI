@@ -3,7 +3,7 @@
 // ============================================================
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/models/models.dart';
-import '../data/services/supabase_service.dart';
+import 'auth_provider.dart';
 
 class EpreuvesFilter {
   final String? departement;
@@ -63,14 +63,22 @@ class EpreuvesFilter {
   EpreuvesFilter reset() => const EpreuvesFilter();
 
   int get activeCount => [
-    departement, commune, ecole, anneeScolaire,
-    semestre, numDevoir, matiere, classe,
-  ].where((f) => f != null).length;
+        departement,
+        commune,
+        ecole,
+        anneeScolaire,
+        semestre,
+        numDevoir,
+        matiere,
+        classe,
+      ].where((f) => f != null).length;
 }
 
-final epreuvesFilterProvider = StateProvider<EpreuvesFilter>((ref) => const EpreuvesFilter());
+final epreuvesFilterProvider =
+    StateProvider<EpreuvesFilter>((ref) => const EpreuvesFilter());
 
-final epreuvesProvider = FutureProvider.autoDispose<List<EpreuveModel>>((ref) async {
+final epreuvesProvider =
+    FutureProvider.autoDispose<List<EpreuveModel>>((ref) async {
   final filter = ref.watch(epreuvesFilterProvider);
   final service = ref.read(supabaseServiceProvider);
   return service.getEpreuves(

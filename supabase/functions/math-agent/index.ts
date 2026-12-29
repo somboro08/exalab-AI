@@ -18,12 +18,12 @@ function json(data: unknown, status = 200) {
 
 async function embedQuery(apiKey: string, text: string): Promise<number[]> {
   const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent?key=${apiKey}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-2:embedContent?key=${apiKey}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "models/gemini-embedding-001",
+        model: "models/gemini-embedding-2",
         content: { parts: [{ text }] },
         outputDimensionality: 768,
       }),
@@ -112,7 +112,7 @@ Deno.serve(async (request) => {
     contents.push({ role: "user", parts: [{ text: message }] });
 
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent?key=${apiKey}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },

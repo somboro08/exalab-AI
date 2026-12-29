@@ -21,8 +21,9 @@ import '../../providers/chat_provider.dart';
 class ChatScreen extends ConsumerStatefulWidget {
   final StudentProfile? studentProfile;
   final TeacherProfile? teacherProfile;
+  final VoidCallback? onOpenMenu;
 
-  const ChatScreen({super.key, this.studentProfile, this.teacherProfile});
+  const ChatScreen({super.key, this.studentProfile, this.teacherProfile, this.onOpenMenu});
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
@@ -45,22 +46,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   void _addWelcomeMessage() {
-    final name = widget.studentProfile?.prenom ??
-        widget.teacherProfile?.prenom ?? 'toi';
-    final classe = widget.studentProfile?.classe;
-    final contextInfo = classe != null ? ' (classe de $classe)' : '';
-
     final welcomeMsg = ChatMessage(
       id: _uuid.v4(),
       sessionId: 'welcome_session',
       role: MessageRole.assistant,
-      content: '''Salut $name$contextInfo 👋
+      content: '''Bonjour 👋
 
-Je suis **ExaLab Mentor**, ton mathématicien IA.
+Je suis **ExaLab**, ton agent IA spécialisé en mathématiques.
 
-Je peux t’aider à résoudre des exercices, expliquer des notions, et travailler sur des épreuves étape par étape.
+Tu peux m'envoyer un exercice, une démonstration à faire, une question de cours ou une photo de ton énoncé.
 
-Pose-moi une question ou envoie une photo d’exercice.''',
+Pour chaque résolution, je m'efforce de présenter les notions et propriétés utilisées, la méthode choisie, les calculs détaillés et une conclusion vérifiée. Pas besoin de créer un compte ni de renseigner ton établissement.''',
       createdAt: DateTime.now(),
     );
 
@@ -130,12 +126,7 @@ Pose-moi une question ou envoie une photo d’exercice.''',
     });
   }
 
-  void _openHistory(BuildContext context) {
-    final scaffold = Scaffold.maybeOf(context);
-    if (scaffold != null && scaffold.hasDrawer) {
-      scaffold.openDrawer();
-    }
-  }
+  void _openHistory(BuildContext context) { widget.onOpenMenu?.call(); }
 
   @override
   Widget build(BuildContext context) {

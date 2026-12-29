@@ -114,12 +114,22 @@ Tu peux aussi répondre aux questions de cours et expliquer une notion avec un e
     required List<ChatMessage> history,
     StudentProfile? student,
     TeacherProfile? teacher,
+    List<File>? attachedFiles,
   }) async* {
     try {
+      var requestMessage = userMessage;
+      if (attachedFiles != null) {
+        for (final file in attachedFiles) {
+          final extension = file.path.split('.').last.toLowerCase();
+          if (extension == 'txt' || extension == 'tex') {
+            requestMessage += '\\n\\n[Document joint: ${file.path.split('/').last}]\\n${await file.readAsString()}';
+          }
+        }
+      }
       final response = await Supabase.instance.client.functions.invoke(
         'math-agent',
         body: {
-          'message': userMessage,
+          'message': requestMessage,
           'systemPrompt': _buildSystemPrompt(student: student, teacher: teacher),
           'history': history.map((message) => {
             'role': message.isUser ? 'user' : 'model',

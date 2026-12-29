@@ -116,6 +116,8 @@ class _AuthScreenState extends State<AuthScreen> {
     try {
       await _service.resendSignupConfirmation(_email.text);
       _show('Un nouveau lien de confirmation a été envoyé. Vérifie ta boîte de réception et tes spams.');
+    } on AuthException catch (e) {
+      _show(_authError(e), error: true);
     } catch (e) { _show(_genericError(e), error: true); }
     finally { if (mounted) setState(() => _busy = false); }
   }

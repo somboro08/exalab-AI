@@ -129,7 +129,8 @@ Pour chaque résolution, je m'efforce de présenter les notions et propriétés 
     final theme = Theme.of(context);
     final messages = ref.watch(chatMessagesProvider);
     final isLoading = ref.watch(chatIsLoadingProvider);
-    final isWide = MediaQuery.of(context).size.width >= 900;
+    final viewportWidth = MediaQuery.sizeOf(context).width;
+    final isWide = viewportWidth >= 1024;
 
     ref.listen(chatMessagesProvider, (_, __) => _scrollToBottom());
 
@@ -197,30 +198,38 @@ Pour chaque résolution, je m'efforce de présenter les notions et propriétés 
       body: Column(
         children: [
           Expanded(
-            child: ListView.builder(
-              controller: _scrollController,
-              padding: EdgeInsets.symmetric(
-                horizontal: isWide ? 24 : 12,
-                vertical: 12,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 980),
+                child: ListView.builder(
+                  controller: _scrollController,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isWide ? 28 : 12,
+                    vertical: isWide ? 20 : 12,
+                  ),
+                  itemCount: messages.length,
+                  itemBuilder: (ctx, i) {
+                    final msg = messages[i];
+                    return _ChatBubble(
+                      message: msg,
+                      key: ValueKey(msg.id),
+                      isWide: isWide,
+                    );
+                  },
+                ),
               ),
-              itemCount: messages.length,
-              itemBuilder: (ctx, i) {
-                final msg = messages[i];
-                return _ChatBubble(
-                  message: msg,
-                  key: ValueKey(msg.id),
-                  isWide: isWide,
-                );
-              },
             ),
           ),
 
           if (_attachedFiles.isNotEmpty)
-            Container(
-              height: 56,
-              color: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: ListView.separated(
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 980),
+                child: Container(
+                  height: 56,
+                  color: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: _attachedFiles.length,
                 separatorBuilder: (_, __) => const SizedBox(width: 8),
@@ -258,6 +267,8 @@ Pour chaque résolution, je m'efforce de présenter les notions et propriétés 
                     ),
                   );
                 },
+                  ),
+                ),
               ),
             ),
 
@@ -268,7 +279,9 @@ Pour chaque résolution, je m'efforce de présenter les notions et propriétés 
             onPickFile: _pickFile,
             onPickImage: _pickImage,
           ),
-        ],
+          ],
+          ),
+        ),
       ),
     );
   }
@@ -567,18 +580,22 @@ class _GrokInputBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDesktop = MediaQuery.sizeOf(context).width >= 1024;
     return Container(
       padding: EdgeInsets.only(
-        left: 12,
-        right: 12,
-        top: 10,
-        bottom: MediaQuery.of(context).padding.bottom + 10,
+        left: isDesktop ? 28 : 12,
+        right: isDesktop ? 28 : 12,
+        top: isDesktop ? 14 : 10,
+        bottom: MediaQuery.of(context).padding.bottom + (isDesktop ? 14 : 10),
       ),
       decoration: const BoxDecoration(
         color: Colors.white,
         border: Border(top: BorderSide(color: Color(0xFFEEEEEE))),
       ),
-      child: Row(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 900),
+          child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           GestureDetector(

@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'google_sign_in_button_stub.dart'
-    if (dart.library.js_interop) 'google_sign_in_button_web.dart' as google_button;
+    if (dart.library.html) 'google_sign_in_button_web.dart' as google_button;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/services/supabase_service.dart';

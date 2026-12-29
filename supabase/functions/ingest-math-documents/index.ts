@@ -1,5 +1,3 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-rag-ingestion-secret",
@@ -74,10 +72,6 @@ Deno.serve(async (request) => {
     if (!apiKey || !supabaseUrl || !serviceKey) {
       return json({ error: "Server ingestion is not configured." }, 503);
     }
-    const supabase = createClient(supabaseUrl, serviceKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-
     const rows: Record<string, unknown>[] = [];
     for (const document of documents) {
       if (typeof document?.title !== "string" || typeof document?.content !== "string" || !document.content.trim()) {
@@ -106,8 +100,19 @@ Deno.serve(async (request) => {
       }
     }
 
-    const { error } = await supabase.from("math_knowledge_chunks").insert(rows);
-    if (error) throw error;
+    if (rows.length === 0) return json({ error: "No usable text chunks were extracted." }, 400);
+    if (rows.length > 60) return json({ error: "Too many chunks in one request. Split the documents into smaller batches." }, 413);
+    const insertResponse = await fetch(`${supabaseUrl}/rest/v1/math_knowledge_chunks`, {
+      method: "POST",
+      headers: {
+        "apikey": serviceKey,
+        "Authorization": `Bearer ${serviceKey}`,
+        "Content-Type": "application/json",
+        "Prefer": "return=minimal",
+      },
+      body: JSON.stringify(rows),
+    });
+    if (!insertResponse.ok) throw new Error(`Database insert returned ${insertResponse.status}: ${(await insertResponse.text()).slice(0, 300)}`);
     return json({ inserted_chunks: rows.length, documents: documents.length });
   } catch (error) {
     console.error("RAG ingestion error:", error);

@@ -7,7 +7,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_markdown_latex/flutter_markdown_latex.dart';
@@ -54,7 +53,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
 Je suis **ExaLab**, ton agent IA spécialisé en mathématiques.
 
-Tu peux m'envoyer un exercice, une démonstration à faire, une question de cours ou une photo de ton énoncé.
+Tu peux coller un exercice, une démonstration à faire ou une question de cours dans la zone de discussion.
 
 Pour chaque résolution, je m'efforce de présenter les notions et propriétés utilisées, la méthode choisie, les calculs détaillés et une conclusion vérifiée. Pas besoin de créer un compte ni de renseigner ton établissement.''',
       createdAt: DateTime.now(),
@@ -93,7 +92,7 @@ Pour chaque résolution, je m'efforce de présenter les notions et propriétés 
   Future<void> _pickFile() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'tex', 'txt'],
+      allowedExtensions: ['tex', 'txt'],
       allowMultiple: true,
     );
     if (result != null) {
@@ -106,12 +105,9 @@ Pour chaque résolution, je m'efforce de présenter les notions et propriétés 
   }
 
   Future<void> _pickImage() async {
-    final picker = ImagePicker();
-    final image =
-        await picker.pickImage(source: ImageSource.camera, imageQuality: 80);
-    if (image != null) {
-      setState(() => _attachedFiles.add(File(image.path)));
-    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("L'analyse des photos et des PDF sera activée avec le module OCR et extraction documentaire.")),
+    );
   }
 
   void _scrollToBottom() {

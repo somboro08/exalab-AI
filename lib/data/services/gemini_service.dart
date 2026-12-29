@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
@@ -9,7 +8,8 @@ class GeminiService {
   String get _apiKey {
     try {
       if (dotenv.isInitialized) {
-        return dotenv.get('GEMINI_API_KEY', fallback: const String.fromEnvironment('GEMINI_API_KEY'));
+        return dotenv.get('GEMINI_API_KEY',
+            fallback: const String.fromEnvironment('GEMINI_API_KEY'));
       }
     } catch (_) {}
     return const String.fromEnvironment('GEMINI_API_KEY');
@@ -21,7 +21,7 @@ class GeminiService {
   }) {
     final systemPrompt = _buildSystemPrompt(student: student, teacher: teacher);
     return GenerativeModel(
-      model: 'gemini-2.0-flash', // or gemini-2.5-flash when available
+      model: 'gemini-2.0-flash',
       apiKey: _apiKey,
       systemInstruction: Content.system(systemPrompt),
       generationConfig: GenerationConfig(
@@ -118,13 +118,49 @@ Tu es un excellent professeur particulier de mathématiques : patient, clair et 
         final ext = file.path.split('.').last.toLowerCase();
         if (ext == 'txt' || ext == 'tex') {
           final content = await file.readAsString();
-          parts.add(TextPart('\n\n[Fichier joint - ${file.path.split('/').last}]:\n$content'));
+          parts.add(TextPart(
+              '\n\n[Fichier joint - ${file.path.split('/').last}]:\n$content'));
         }
       }
     }
 
     final response = await chat.sendMessage(Content.multi(parts));
     return response.text ?? 'Désolé, je n\'ai pas pu générer une réponse.';
+  }
+
+  /// Génère une épreuve complète en LaTeX
+  Future<String> generateEpreuve({
+    required String matiere,
+    required String classe,
+    required int semestre,
+    required int numDevoir,
+    required String anneeScolaire,
+    bool generateCorrige = false,
+    TeacherProfile? teacher,
+  }) async {
+    final model = _createModel(teacher: teacher);
+    final prompt = generateCorrige
+        ? '''Génère le CORRIGÉ DÉTAILLÉ en LaTeX de :
+- Matière : $matiere
+- Classe : $classe
+- Semestre : $semestre (Devoir $numDevoir)
+- Année scolaire : $anneeScolaire
+- Pays : Bénin (programme MEMP)
+
+Génère un corrigé complet avec toutes les étapes de résolution, les propriétés et théorèmes utilisés.
+Retourne UNIQUEMENT le code LaTeX complet.'''
+        : '''Génère une ÉPREUVE complète en LaTeX pour :
+- Matière : $matiere
+- Classe : $classe
+- Semestre $semestre, Devoir $numDevoir
+- Année scolaire : $anneeScolaire
+- Pays : Bénin (programme MEMP)
+
+L'épreuve doit être professionnelle, avec en-tête (Ministère de l'Éducation, établissement, classe, durée, note /20).
+Retourne UNIQUEMENT le code LaTeX complet.''';
+
+    final response = await model.generateContent([Content.text(prompt)]);
+    return response.text ?? '';
   }
 
   Stream<String> sendMessageStream({
@@ -137,7 +173,8 @@ Tu es un excellent professeur particulier de mathématiques : patient, clair et 
       final model = _createModel(student: student, teacher: teacher);
 
       final historyContent = history.map((msg) {
-        return Content(msg.isUser ? 'user' : 'model', [TextPart(msg.content)]);
+        return Content(
+            msg.isUser ? 'user' : 'model', [TextPart(msg.content)]);
       }).toList();
 
       final chat = model.startChat(history: historyContent);

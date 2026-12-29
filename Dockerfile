@@ -1,58 +1,42 @@
-# ============================================================
-# Dockerfile – Flutter Web for Render / any container host
-# ============================================================
-# Stage 1: Build
-FROM ghcr.io/cirruslabs/flutter:3.24.5 AS build
+# syntax=docker/dockerfile:1
+
+# Build Flutter Web with the same SDK version used by CI.
+FROM ghcr.io/cirruslabs/flutter:3.35.0 AS build
 
 WORKDIR /app
 
-# Copy dependency files first (better cache)
+# Resolve exactly the dependency versions committed in pubspec.lock.
 COPY pubspec.yaml pubspec.lock ./
-RUN flutter pub get
+RUN flutter pub get --enforce-lockfile
 
-# Copy the rest of the source
 COPY . .
 
-# Build arguments (passed at build time from Render)
+# Render exposes configured service environment variables as Docker build args.
+# These values are compiled into the Flutter web bundle and are therefore public.
 ARG SUPABASE_URL
 ARG SUPABASE_ANON_KEY
 ARG GEMINI_API_KEY
 
-# Create .env so flutter_dotenv can read it if needed
-RUN echo "SUPABASE_URL=$SUPABASE_URL" > .env && \
-    echo "SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY" >> .env && \
-    echo "GEMINI_API_KEY=$GEMINI_API_KEY" >> .env
+RUN test -n "$SUPABASE_URL" || (echo "SUPABASE_URL is required" && exit 1) && \
+    test -n "$SUPABASE_ANON_KEY" || (echo "SUPABASE_ANON_KEY is required" && exit 1) && \
+    test -n "$GEMINI_API_KEY" || (echo "GEMINI_API_KEY is required" && exit 1)
 
-# Build web release
+# flutter_dotenv is declared as a Flutter asset, so create it before compiling.
+RUN printf 'SUPABASE_URL=%s\nSUPABASE_ANON_KEY=%s\nGEMINI_API_KEY=%s\n' \
+      "$SUPABASE_URL" "$SUPABASE_ANON_KEY" "$GEMINI_API_KEY" > .env
+
 RUN flutter config --enable-web && \
-    flutter build web --release \
-      --dart-define=SUPABASE_URL=$SUPABASE_URL \
-      --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY \
-      --dart-define=GEMINI_API_KEY=$GEMINI_API_KEY
+    flutter build web --release --no-tree-shake-icons \
+      --dart-define="SUPABASE_URL=$SUPABASE_URL" \
+      --dart-define="SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY" \
+      --dart-define="GEMINI_API_KEY=$GEMINI_API_KEY"
 
-# ============================================================
-# Stage 2: Serve with nginx
-FROM nginx:1.27-alpine
+# Small production image: only the generated static site and Nginx.
+FROM nginx:1.27-alpine AS runtime
 
-# Copy built web files
+COPY nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/build/web /usr/share/nginx/html
 
-# Simple nginx config for SPA (Flutter web)
-RUN echo 'server { \
-    listen 80; \
-    server_name _; \
-    root /usr/share/nginx/html; \
-    index index.html; \
-    location / { \
-        try_files $uri $uri/ /index.html; \
-    } \
-    # Cache static assets \
-    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2)$ { \
-        expires 1y; \
-        add_header Cache-Control "public, immutable"; \
-    } \
-}' > /etc/nginx/conf.d/default.conf
-
-EXPOSE 80
+EXPOSE 10000
 
 CMD ["nginx", "-g", "daemon off;"]

@@ -9,7 +9,6 @@ on:
 env:
   SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://dummy.supabase.co' }}
   SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || 'dummy-anon-key' }}
-  GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY || 'dummy-gemini-key' }}
   # Keep CI aligned with pubspec.lock (Flutter >= 3.35.0) and flutter_math_fork 0.7.4.
   FLUTTER_VERSION: '3.35.0'
 
@@ -32,7 +31,6 @@ jobs:
           cat > .env << EOF
           SUPABASE_URL=${{ env.SUPABASE_URL }}
           SUPABASE_ANON_KEY=${{ env.SUPABASE_ANON_KEY }}
-          GEMINI_API_KEY=${{ env.GEMINI_API_KEY }}
           EOF
 
       - name: Install dependencies
@@ -63,7 +61,6 @@ jobs:
           cat > .env << EOF
           SUPABASE_URL=${{ env.SUPABASE_URL }}
           SUPABASE_ANON_KEY=${{ env.SUPABASE_ANON_KEY }}
-          GEMINI_API_KEY=${{ env.GEMINI_API_KEY }}
           EOF
 
       - name: Install dependencies
@@ -97,7 +94,6 @@ jobs:
           cat > .env << EOF
           SUPABASE_URL=${{ env.SUPABASE_URL }}
           SUPABASE_ANON_KEY=${{ env.SUPABASE_ANON_KEY }}
-          GEMINI_API_KEY=${{ env.GEMINI_API_KEY }}
           EOF
 
       - name: Install dependencies
@@ -120,7 +116,6 @@ jobs:
           flutter build apk --release --no-tree-shake-icons \
             --dart-define=SUPABASE_URL=${{ env.SUPABASE_URL }} \
             --dart-define=SUPABASE_ANON_KEY=${{ env.SUPABASE_ANON_KEY }} \
-            --dart-define=GEMINI_API_KEY=${{ env.GEMINI_API_KEY }}
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -148,7 +143,6 @@ jobs:
           cat > .env << EOF
           SUPABASE_URL=${{ env.SUPABASE_URL }}
           SUPABASE_ANON_KEY=${{ env.SUPABASE_ANON_KEY }}
-          GEMINI_API_KEY=${{ env.GEMINI_API_KEY }}
           EOF
 
       - name: Install dependencies
@@ -162,7 +156,6 @@ jobs:
           flutter build web --release \
             --dart-define=SUPABASE_URL=${{ env.SUPABASE_URL }} \
             --dart-define=SUPABASE_ANON_KEY=${{ env.SUPABASE_ANON_KEY }} \
-            --dart-define=GEMINI_API_KEY=${{ env.GEMINI_API_KEY }}
 
       - name: Upload Web artifact
         uses: actions/upload-artifact@v4

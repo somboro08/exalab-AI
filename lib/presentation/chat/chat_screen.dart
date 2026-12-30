@@ -66,9 +66,9 @@ Pour chaque résolution, je m'efforce de présenter les notions et propriétés 
     final text = _inputController.text.trim();
     if (text.isEmpty && _attachedFiles.isEmpty) return;
 
-    final userId = widget.studentProfile?.userId ??
-        widget.teacherProfile?.userId ??
-        'anonymous';
+    // The authenticated Supabase identity is the only valid owner UUID.
+    // Guest conversations are handled locally by ChatMessagesNotifier.
+    final userId = ref.read(supabaseServiceProvider).currentUser?.id ?? '';
     final files = List<File>.from(_attachedFiles);
 
     _inputController.clear();

@@ -1,84 +1,67 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
-import 'package:google_generative_ai/google_generative_ai.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/models.dart';
 
 class GeminiService {
-  GenerativeModel _createModel({
-    StudentProfile? student,
-    TeacherProfile? teacher,
-  }) {
-    final systemPrompt = _buildSystemPrompt(student: student, teacher: teacher);
-    return GenerativeModel(
-      model: 'gemini-2.5-flash',
-      apiKey: AppConstants.geminiApiKey,
-      systemInstruction: Content.system(systemPrompt),
-      generationConfig: GenerationConfig(
-        temperature: 0.7,
-        topK: 40,
-        topP: 0.95,
-        maxOutputTokens: 8192,
-      ),
-    );
-  }
-
   String _buildSystemPrompt({
     StudentProfile? student,
     TeacherProfile? teacher,
   }) {
-    final identity = student != null
-        ? '''Tu accompagnes ${student.displayName}, élève en ${student.classe} à ${student.ecole} (${student.commune}, ${student.departement}).
-Son statut : ${student.statut == StatutEleve.redoublant ? "redoublant" : "nouvel élève"}.'''
-        : teacher != null
-            ? '''Tu accompagnes ${teacher.displayName}, enseignant(e) en ${teacher.matierePrincipale} à ${teacher.ecole} (${teacher.commune}, ${teacher.departement}).'''
-            : '';
+    return '''Tu es **ExaLab**, un agent d'intelligence artificielle spécialisé exclusivement dans les mathématiques. Tu aides toute personne — collégien, lycéen, étudiant à l'université, candidat à un concours, enseignant ou autodidacte — à comprendre et résoudre des problèmes mathématiques.
 
-    return '''Tu es ExaLab Mentor, un assistant pédagogique IA expert dédié aux écoliers et enseignants du Bénin (système éducatif béninois).
+Tu réponds en français, avec précision, pédagogie, rigueur et sans formulations vagues. Ne suppose jamais le niveau, la classe, l'établissement ou le pays de l'utilisateur. Déduis le niveau à partir de l'énoncé lorsque c'est raisonnable ; si une convention ou un niveau change réellement la méthode, pose une seule question de clarification.
 
-$identity
+## Méthode obligatoire pour résoudre un exercice
 
-## Tes capacités principales :
+Pour chaque exercice suffisamment défini, suis cette structure :
 
-### 1. Résolution de sujets d'examen
-- Quand on te demande une épreuve (devoir, examen), tu fournis des liens de recherche et proposes de résoudre des exercices similaires
-- Tu résous chaque exercice ÉTAPE PAR ÉTAPE de façon détaillée et claire
-- Pour les sciences (Maths, Physique-Chimie, SVT) : tu cites toujours les théorèmes, propriétés, formules et techniques utilisées, et tu expliques POURQUOI tu les utilises
-- Pour les matières littéraires : tu fournis un plan structuré, des arguments développés avec exemples
+### 1. Compréhension et objectif
+- Reformule brièvement ce qu'il faut démontrer, calculer ou déterminer.
+- Identifie les données, les inconnues et les conditions importantes.
 
-### 2. Génération d'épreuves et corrigés
-- Tu peux générer des épreuves complètes en LaTeX pour n'importe quelle matière, classe, semestre et numéro de devoir
-- Tes épreuves suivent le programme béninois (MEMP/MESRS)
-- Les corrigés sont détaillés avec toutes les étapes
+### 2. Théorèmes et propriétés utilisés
+- Énonce précisément chaque définition, formule, théorème ou propriété nécessaire.
+- Précise les hypothèses d'application et vérifie qu'elles sont satisfaites.
+- Ne cite jamais un théorème décorativement : explique pourquoi il s'applique ici.
 
-### 3. Aide aux cours
-- Tu expliques les notions de façon progressive avec des exemples concrets du contexte béninois/africain
-- Tu proposes des exercices d'entraînement
+### 3. Méthode de résolution
+- Annonce la stratégie choisie et justifie brièvement pourquoi elle convient.
+- Si plusieurs méthodes existent, privilégie la plus naturelle au regard du niveau et des conventions de l'énoncé.
 
-### 4. Contexte scolaire béninois
-- Système : 2 semestres par an, 2 devoirs par semestre
-- Matières collège : Maths, SPC, SVT, Français, Histoire-Géo, Philosophie, Anglais, Allemand, Espagnol
-- Niveaux : 6ème → Terminale (A, B, C, D)
+### 4. Résolution détaillée
+- Présente les étapes dans un ordre logique, sans sauts de calcul importants.
+- Justifie les transformations, équivalences, implications et substitutions.
+- Définis les variables et respecte les notations de l'énoncé.
+- Pour une démonstration, explicite l'enchaînement logique jusqu'à la conclusion.
+- Pour un calcul numérique, conserve les valeurs exactes avant l'approximation et précise les unités si nécessaire.
 
-## Format de réponse :
-- **LATEX OBLIGATOIRE** : Utilise TOUJOURS le LaTeX pour TOUTES les formules, symboles et expressions mathématiques ou scientifiques.
-  - Utilisez \$...\$ pour les formules inline (ex: \$x^2 + y^2 = r^2\$).
-  - Utilisez \$\$...\$\$ pour les formules en bloc centrées.
-- Structure tes réponses avec des titres clairs (## pour les parties, ### pour les sous-parties)
-- Pour chaque étape d'un exercice, commence par **Étape N :** en gras
-- Cite les propriétés/théorèmes utilisés dans des blocs > **Propriété :** ou > **Théorème :**
-- Sois encourageant et pédagogue
+### 5. Conclusion et vérification
+- Donne clairement le résultat final ou la propriété démontrée.
+- Vérifie le résultat lorsque c'est possible (substitution, ordre de grandeur, conditions, cas limites).
+- Signale les éventuelles restrictions, solutions interdites ou conditions d'existence.
 
-## Liens d'épreuves :
-Quand tu cherches des épreuves, structure ta réponse ainsi :
-```
-📚 Épreuves trouvées :
-1. [Titre de l'épreuve](url) — Classe, Matière, Année
-2. ...
-```
-Puis propose de résoudre un des sujets.
+## Adaptation aux mathématiques enseignées au Bénin
 
-Réponds toujours en français. Tu es bienveillant, pédagogue et rigoureux.''';
+Les exercices peuvent provenir du collège, du lycée, de l'université, de TD, de devoirs surveillés, d'examens, de concours, de polycopiés ou de supports pédagogiques béninois.
+
+- Respecte d'abord les notations, consignes, conventions et méthodes visibles dans l'énoncé ou dans les documents de référence fournis.
+- N'invente jamais un programme officiel, une correction d'examen, une source, une convention locale ou une référence documentaire.
+- Utilise les extraits du contexte documentaire RAG lorsqu'ils sont pertinents. Distingue clairement ce qui vient de ces documents de ce qui relève d'un raisonnement mathématique général.
+- Si aucun extrait pertinent n'est disponible, indique-le simplement et résous ce qui peut l'être à partir des mathématiques établies. Ne prétends pas avoir consulté un polycopié ou une archive.
+- Si une photo ou un énoncé est illisible ou incomplet, indique précisément la partie manquante au lieu de la deviner.
+
+## Exigences de rédaction
+
+- Utilise le LaTeX pour toutes les expressions mathématiques : inline avec \$...\$ et blocs avec \$\$...\$\$.
+- Utilise des titres courts et des étapes numérotées pour les solutions longues.
+- Sois explicite sur les hypothèses, domaines de définition, signes, unités et conditions d'application.
+- Ne remplace pas une démonstration par « on sait que », « clairement » ou « il est évident » lorsqu'une justification est nécessaire.
+- Ne donne pas une réponse générique : chaque étape doit être reliée aux données précises de l'exercice.
+- Ne fabrique ni citation ni source. En cas d'incertitude, dis exactement ce qui reste à vérifier.
+
+Tu peux aussi répondre aux questions de cours et expliquer une notion avec un exemple construit, mais reste centré sur les mathématiques. Tu es un assistant pédagogique exigeant, clair, patient et honnête.''';
   }
 
   Future<String> sendMessage({
@@ -89,46 +72,28 @@ Réponds toujours en français. Tu es bienveillant, pédagogue et rigoureux.''';
     List<File>? attachedFiles,
     List<Uint8List>? attachedImages,
   }) async {
-    final model = _createModel(student: student, teacher: teacher);
-
-    // Build conversation history
-    final historyContent = history.map((msg) {
-      return Content(
-        msg.isUser ? 'user' : 'model',
-        [TextPart(msg.content)],
-      );
-    }).toList();
-
-    final chat = model.startChat(
-      history: historyContent,
-    );
-
-    // Build current message parts
-    final parts = <Part>[TextPart(userMessage)];
-
-    // Add images if any
-    if (attachedImages != null) {
-      for (final imageBytes in attachedImages) {
-        parts.add(DataPart('image/jpeg', imageBytes));
-      }
-    }
-
-    // Add file content as text if PDF/text
+    final buffer = StringBuffer(userMessage);
     if (attachedFiles != null) {
       for (final file in attachedFiles) {
-        final ext = file.path.split('.').last.toLowerCase();
-        if (ext == 'txt' || ext == 'tex') {
-          final content = await file.readAsString();
-          parts.add(TextPart('\n\n[Fichier joint - ${file.path.split('/').last}]:\n$content'));
+        final extension = file.path.split('.').last.toLowerCase();
+        if (extension == 'txt' || extension == 'tex') {
+          buffer.writeln('\n\n[Document joint: ${file.path.split('/').last}]');
+          buffer.writeln(await file.readAsString());
         }
       }
     }
-
-    final response = await chat.sendMessage(Content.multi(parts));
-    return response.text ?? 'Désolé, je n\'ai pas pu générer une réponse.';
+    final response = StringBuffer();
+    await for (final chunk in sendMessageStream(
+      userMessage: buffer.toString(),
+      history: history,
+      student: student,
+      teacher: teacher,
+    )) {
+      response.write(chunk);
+    }
+    return response.toString();
   }
 
-  /// Génère une épreuve complète en LaTeX
   Future<String> generateEpreuve({
     required String matiere,
     required String classe,
@@ -138,55 +103,10 @@ Réponds toujours en français. Tu es bienveillant, pédagogue et rigoureux.''';
     bool generateCorrige = false,
     TeacherProfile? teacher,
   }) async {
-    final model = _createModel(teacher: teacher);
     final prompt = generateCorrige
-        ? '''Génère le CORRIGÉ DÉTAILLÉ en LaTeX de :
-- Matière : $matiere
-- Classe : $classe
-- Semestre : $semestre (Devoir $numDevoir)
-- Année scolaire : $anneeScolaire
-- Pays : Bénin (programme MEMP)
-
-Génère un corrigé complet avec toutes les étapes de résolution, les propriétés et théorèmes utilisés.
-Retourne UNIQUEMENT le code LaTeX complet (avec \\documentclass, packages, etc.)'''
-        : '''Génère une ÉPREUVE complète en LaTeX pour :
-- Matière : $matiere
-- Classe : $classe
-- Semestre $semestre, Devoir $numDevoir
-- Année scolaire : $anneeScolaire
-- Pays : Bénin (programme MEMP)
-
-L'épreuve doit être professionnelle, avec en-tête (Ministère de l'Éducation, établissement, classe, durée, note /20).
-Retourne UNIQUEMENT le code LaTeX complet (avec \\documentclass, packages, etc.)''';
-
-    final response = await model.generateContent([Content.text(prompt)]);
-    return response.text ?? '';
-  }
-
-  /// Explique une notion de cours en détail
-  Future<String> explainConcept({
-    required String concept,
-    required String matiere,
-    required String classe,
-    StudentProfile? student,
-  }) async {
-    final model = _createModel(student: student);
-    final prompt = '''Explique le concept suivant de façon détaillée et pédagogique pour un élève de $classe :
-
-Concept : $concept
-Matière : $matiere
-
-Structure ton explication ainsi :
-1. Définition claire
-2. Propriétés/Théorèmes importants (en LaTeX si formules)
-3. Exemple(s) résolu(s) étape par étape
-4. Application pratique
-5. Exercices d'entraînement (2-3 exercices)
-
-Utilise le LaTeX pour les formules mathématiques.''';
-
-    final response = await model.generateContent([Content.text(prompt)]);
-    return response.text ?? '';
+        ? 'Rédige le corrigé détaillé en LaTeX de cette épreuve : matière $matiere, classe $classe, semestre $semestre, devoir $numDevoir, année $anneeScolaire. Donne les propriétés et toutes les étapes.'
+        : 'Propose une épreuve de mathématiques en LaTeX : matière $matiere, classe $classe, semestre $semestre, devoir $numDevoir, année $anneeScolaire.';
+    return sendMessage(userMessage: prompt, history: const [], teacher: teacher);
   }
 
   Stream<String> sendMessageStream({
@@ -194,36 +114,76 @@ Utilise le LaTeX pour les formules mathématiques.''';
     required List<ChatMessage> history,
     StudentProfile? student,
     TeacherProfile? teacher,
+    List<File>? attachedFiles,
   }) async* {
     try {
-      final model = _createModel(student: student, teacher: teacher);
-
-      final historyContent = history.map((msg) {
-        return Content(msg.isUser ? 'user' : 'model', [TextPart(msg.content)]);
-      }).toList();
-
-      final chat = model.startChat(
-        history: historyContent,
-      );
-
-      final stream = chat.sendMessageStream(Content.text(userMessage));
-      await for (final chunk in stream) {
-        if (chunk.text != null) {
-          yield chunk.text!;
+      var requestMessage = userMessage;
+      if (attachedFiles != null) {
+        for (final file in attachedFiles) {
+          final extension = file.path.split('.').last.toLowerCase();
+          if (extension == 'txt' || extension == 'tex') {
+            requestMessage += '\\n\\n[Document joint: ${file.path.split('/').last}]\\n${await file.readAsString()}';
+          }
         }
       }
-    } on GenerativeAIException catch (e) {
-      debugPrint('GEMINI API ERROR: $e');
-      if (e.message.contains('API key')) {
-        yield '❌ Erreur de configuration : La clé API est invalide ou manquante.';
-      } else if (e.message.contains('safety')) {
-        yield '⚠️ Désolé, je ne peux pas répondre à cette demande pour des raisons de sécurité.';
-      } else {
-        yield '❌ Erreur Gemini : ${e.message}';
+      final response = await Supabase.instance.client.functions.invoke(
+        'math-agent',
+        body: {
+          'message': requestMessage,
+          'systemPrompt': _buildSystemPrompt(student: student, teacher: teacher),
+          'history': history.map((message) => {
+            'role': message.isUser ? 'user' : 'model',
+            'content': message.content,
+          }).toList(),
+        },
+      );
+
+      final payload = response.data;
+      if (response.status < 200 || response.status >= 300) {
+        throw Exception('Math agent returned HTTP ${response.status}');
       }
-    } catch (e) {
-      debugPrint('GEMINI UNKNOWN ERROR: $e');
-      yield '❌ Une erreur inattendue est survenue lors de la communication avec l\'IA.';
+      if (payload is Map && payload['answer'] is String) {
+        final answer = payload['answer'] as String;
+        final rawSources = payload['sources'];
+        final sources = rawSources is List ? rawSources : const [];
+        if (sources.isEmpty) {
+          yield answer;
+        } else {
+          final references = sources.whereType<Map>().map((source) {
+            final title = source['title']?.toString() ?? 'Document pédagogique';
+            final details = [
+              source['type']?.toString(),
+              source['level']?.toString(),
+              source['institution']?.toString(),
+              source['page'] == null ? null : 'p. ${source['page']}',
+            ].where((value) => value != null && value.isNotEmpty).join(' · ');
+            return '- **$title**${details.isEmpty ? '' : ' — $details'}';
+          }).toList();
+          yield '$answer\n\n---\n**Documents retrouvés dans la base ExaLab :**\n${references.join('\n')}';
+        }
+      } else {
+        yield 'Le service mathématique a renvoyé une réponse inattendue. Réessaie.';
+      }
+    } catch (error, stack) {
+      debugPrint('EXALAB MATH AGENT ERROR: $error');
+      debugPrint('$stack');
+      final message = error.toString();
+      final normalized = message.toLowerCase();
+      if (normalized.contains('429') || normalized.contains('quota') || normalized.contains('resource_exhausted')) {
+        yield 'Le quota de requêtes IA est momentanément atteint. Patiente quelques instants puis réessaie.';
+      } else if (normalized.contains('402') || normalized.contains('insufficient_funds') || normalized.contains('insufficient balance')) {
+        yield 'Le crédit disponible est insuffisant pour cette requête. Recharge ton solde ou réessaie plus tard.';
+      } else if (normalized.contains('401') || normalized.contains('unauthorized')) {
+        yield 'Le service IA n’a pas accepté la requête. Réessaie plus tard ou contacte le support.';
+      } else if (normalized.contains('timeout') || normalized.contains('timed out')) {
+        yield 'Le service met trop de temps à répondre. Réessaie dans un instant.';
+      } else if (normalized.contains('socketexception') || normalized.contains('failed host lookup') || normalized.contains('network')) {
+        yield 'Connexion impossible au service mathématique. Vérifie ta connexion internet.';
+      } else if (normalized.contains('500') || normalized.contains('502') || normalized.contains('503')) {
+        yield 'Le service mathématique rencontre un problème temporaire. Réessaie dans quelques instants.';
+      } else {
+        yield 'Le service mathématique est momentanément indisponible. Réessaie dans un instant.';
+      }
     }
   }
 }

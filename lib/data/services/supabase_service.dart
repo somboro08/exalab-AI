@@ -10,11 +10,43 @@ class SupabaseService {
 
   // ─── AUTH ───────────────────────────────────────────────
   Future<AuthResponse> signUp({required String email, required String password}) async {
-    return await client.auth.signUp(email: email, password: password);
+    return client.auth.signUp(
+      email: email.trim(),
+      password: password,
+      emailRedirectTo: authRedirectUrl,
+    );
   }
 
   Future<AuthResponse> signIn({required String email, required String password}) async {
-    return await client.auth.signInWithPassword(email: email, password: password);
+    return client.auth.signInWithPassword(email: email.trim(), password: password);
+  }
+
+  String get authRedirectUrl => Uri.base.resolve('/auth').toString();
+
+  Future<void> sendPasswordReset(String email) async {
+    await client.auth.resetPasswordForEmail(
+      email.trim(),
+      redirectTo: authRedirectUrl,
+    );
+  }
+
+  Future<void> resendSignupConfirmation(String email) async {
+    await client.auth.resend(
+      type: OtpType.signup,
+      email: email.trim(),
+      emailRedirectTo: authRedirectUrl,
+    );
+  }
+
+  Future<void> updatePassword(String password) async {
+    await client.auth.updateUser(UserAttributes(password: password));
+  }
+
+  Future<AuthResponse> signInWithGoogleIdToken(String idToken) async {
+    return client.auth.signInWithIdToken(
+      provider: OAuthProvider.google,
+      idToken: idToken,
+    );
   }
 
   Future<void> signOut() async => await client.auth.signOut();

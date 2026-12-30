@@ -16,13 +16,15 @@ import 'package:uuid/uuid.dart';
 import '../../core/constants/app_colors.dart';
 import '../../data/models/models.dart';
 import '../../providers/chat_provider.dart';
+import '../../providers/auth_provider.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   final StudentProfile? studentProfile;
   final TeacherProfile? teacherProfile;
   final VoidCallback? onOpenMenu;
+  final VoidCallback? onNewChat;
 
-  const ChatScreen({super.key, this.studentProfile, this.teacherProfile, this.onOpenMenu});
+  const ChatScreen({super.key, this.studentProfile, this.teacherProfile, this.onOpenMenu, this.onNewChat});
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
@@ -34,32 +36,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _uuid = const Uuid();
   final List<File> _attachedFiles = [];
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (ref.read(chatMessagesProvider).isEmpty) {
-        _addWelcomeMessage();
-      }
-    });
+  Future<void> _ensureDraftSession() async {
+    final user = ref.read(currentUserProvider);
+    if (user != null) {
+      await ref.read(chatMessagesProvider.notifier).ensureSession(user.id);
+    }
   }
 
-  void _addWelcomeMessage() {
-    final welcomeMsg = ChatMessage(
-      id: _uuid.v4(),
-      sessionId: 'welcome_session',
-      role: MessageRole.assistant,
-      content: '''Bonjour 👋
-
-Je suis **ExaLab**, ton agent IA spécialisé en mathématiques.
-
-Tu peux coller un exercice, une démonstration à faire ou une question de cours dans la zone de discussion.
-
-Pour chaque résolution, je m'efforce de présenter les notions et propriétés utilisées, la méthode choisie, les calculs détaillés et une conclusion vérifiée. Pas besoin de créer un compte ni de renseigner ton établissement.''',
-      createdAt: DateTime.now(),
-    );
-
-    ref.read(chatMessagesProvider.notifier).addMessage(welcomeMsg);
+  void _startNewChat() {
+    ref.read(chatMessagesProvider.notifier).clearSession();
+    _inputController.clear();
+    setState(() => _attachedFiles.clear());
+    widget.onNewChat?.call();
   }
 
   Future<void> _sendMessage() async {
@@ -179,42 +167,55 @@ Pour chaque résolution, je m'efforce de présenter les notions et propriétés 
           ],
         ),
         actions: [
-          if (!isWide)
-            IconButton(
-              icon: const Icon(Icons.edit_square, size: 22),
-              tooltip: 'Nouvelle conversation',
-              onPressed: () {
-                ref.read(chatMessagesProvider.notifier).clearSession();
-                setState(() {});
-              },
-            ),
-          const SizedBox(width: 4),
+          TextButton.icon(
+            onPressed: _startNewChat,
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: Text(isWide ? 'Nouveau clavardage' : 'Nouveau'),
+            style: TextButton.styleFrom(foregroundColor: AppColors.primary),
+          ),
+          const SizedBox(width: 8),
         ],
       ),
       body: Column(
         children: [
           Expanded(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 980),
-                child: ListView.builder(
-                  controller: _scrollController,
-                  padding: EdgeInsets.symmetric(
-                    horizontal: isWide ? 28 : 12,
-                    vertical: isWide ? 20 : 12,
+            child: messages.isEmpty
+                ? _WelcomePanel(
+                    name: (() {
+                      final user = ref.watch(currentUserProvider);
+                      final metadataName = user?.userMetadata?['full_name'] ??
+                          user?.userMetadata?['name'];
+                      if (metadataName is String && metadataName.trim().isNotEmpty) {
+                        return metadataName.trim().split(' ').first;
+                      }
+                      final email = user?.email;
+                      return email != null && email.contains('@')
+                          ? email.split('@').first
+                          : '';
+                    })(),
+                    isWide: isWide,
+                  )
+                : Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 980),
+                      child: ListView.builder(
+                        controller: _scrollController,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: isWide ? 28 : 12,
+                          vertical: isWide ? 20 : 12,
+                        ),
+                        itemCount: messages.length,
+                        itemBuilder: (ctx, i) {
+                          final msg = messages[i];
+                          return _ChatBubble(
+                            message: msg,
+                            key: ValueKey(msg.id),
+                            isWide: isWide,
+                          );
+                        },
+                      ),
+                    ),
                   ),
-                  itemCount: messages.length,
-                  itemBuilder: (ctx, i) {
-                    final msg = messages[i];
-                    return _ChatBubble(
-                      message: msg,
-                      key: ValueKey(msg.id),
-                      isWide: isWide,
-                    );
-                  },
-                ),
-              ),
-            ),
           ),
           if (_attachedFiles.isNotEmpty)
             Center(
@@ -265,8 +266,60 @@ Pour chaque résolution, je m'efforce de présenter les notions et propriétés 
             onSend: _sendMessage,
             onPickFile: _pickFile,
             onPickImage: _pickImage,
+            onFocus: _ensureDraftSession,
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _WelcomePanel extends StatelessWidget {
+  final String name;
+  final bool isWide;
+  const _WelcomePanel({required this.name, required this.isWide});
+
+  @override
+  Widget build(BuildContext context) {
+    final greetings = [
+      name.isEmpty ? 'Que puis-je faire pour toi ?' : 'Que puis-je faire pour toi, $name ?',
+      name.isEmpty ? 'Sondons ensemble les profondeurs des mathématiques.' : 'Sondons ensemble les profondeurs des mathématiques, $name.',
+      name.isEmpty ? 'Une idée, un problème mathématique ? Commençons.' : 'Une idée, un problème mathématique, $name ? Commençons.',
+    ];
+    final greeting = greetings[DateTime.now().day % greetings.length];
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 58, height: 58,
+              decoration: BoxDecoration(
+                color: AppColors.primarySurface,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Icon(Icons.auto_awesome_rounded, color: AppColors.primary, size: 28),
+            ),
+            const SizedBox(height: 24),
+            Text(
+              greeting,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: isWide ? 27 : 22,
+                fontWeight: FontWeight.w650,
+                color: const Color(0xFF202124),
+                height: 1.25,
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Pose une question, partage un exercice ou explore une notion.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 14, color: Color(0xFF858585), height: 1.5),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -554,6 +607,7 @@ class _GrokInputBar extends StatelessWidget {
   final VoidCallback onSend;
   final VoidCallback onPickFile;
   final VoidCallback onPickImage;
+  final VoidCallback onFocus;
 
   const _GrokInputBar({
     required this.controller,
@@ -561,6 +615,7 @@ class _GrokInputBar extends StatelessWidget {
     required this.onSend,
     required this.onPickFile,
     required this.onPickImage,
+    required this.onFocus,
   });
 
   @override
@@ -645,6 +700,7 @@ class _GrokInputBar extends StatelessWidget {
                       border: InputBorder.none,
                       contentPadding: EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                     ),
+                    onTap: onFocus,
                     onSubmitted: (_) => onSend(),
                   ),
                 ),

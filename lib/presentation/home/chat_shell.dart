@@ -39,6 +39,7 @@ class _ChatShellState extends ConsumerState<ChatShell> {
   Widget _sidebar({bool drawer = false, bool authenticated = false}) => SafeArea(
     child: Container(
       width: drawer ? 288 : 260,
+      height: double.infinity,
       color: Colors.white,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -75,7 +76,13 @@ class _ChatShellState extends ConsumerState<ChatShell> {
                 child: OutlinedButton.icon(
                   onPressed: () => context.go('/auth'),
                   icon: const Icon(Icons.person_outline_rounded, size: 18),
-                  label: const Text('Se connecter / Créer un compte'),
+                  label: const Text('Se connecter / Créer un compte', maxLines: 2, textAlign: TextAlign.center),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    side: BorderSide(color: AppColors.primary.withOpacity(0.35)),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+                    minimumSize: const Size.fromHeight(48),
+                  ),
                 ),
               ),
             ),

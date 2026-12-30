@@ -12,7 +12,6 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_markdown_latex/flutter_markdown_latex.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:url_launcher/url_launcher.dart';
-import 'package:uuid/uuid.dart';
 import '../../core/constants/app_colors.dart';
 import '../../data/models/models.dart';
 import '../../providers/chat_provider.dart';
@@ -33,14 +32,11 @@ class ChatScreen extends ConsumerStatefulWidget {
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _scrollController = ScrollController();
   final _inputController = TextEditingController();
-  final _uuid = const Uuid();
   final List<File> _attachedFiles = [];
 
   Future<void> _ensureDraftSession() async {
     final user = ref.read(currentUserProvider);
-    if (user != null) {
-      await ref.read(chatMessagesProvider.notifier).ensureSession(user.id);
-    }
+    await ref.read(chatMessagesProvider.notifier).ensureSession(user?.id ?? '');
   }
 
   void _startNewChat() {
@@ -307,7 +303,7 @@ class _WelcomePanel extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: isWide ? 27 : 22,
-                fontWeight: FontWeight.w650,
+                fontWeight: FontWeight.w600,
                 color: const Color(0xFF202124),
                 height: 1.25,
               ),

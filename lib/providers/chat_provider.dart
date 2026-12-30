@@ -53,9 +53,20 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
     final title = firstMessage.length > 40
         ? '${firstMessage.substring(0, 37)}...'
         : firstMessage;
-    final id = _supabase.currentUser == null ? _uuid.v4() : await _supabase.createChatSession(userId, title);
+    final authenticatedUserId = _supabase.currentUser?.id;
+    var id = _uuid.v4();
+    if (authenticatedUserId != null) {
+      try {
+        id = await _supabase.createChatSession(authenticatedUserId, title);
+        _sessionIsPersisted = true;
+      } catch (e) {
+        debugPrint('CHAT: session creation failed; continuing locally: $e');
+        _sessionIsPersisted = false;
+      }
+    } else {
+      _sessionIsPersisted = false;
+    }
     _sessionId = id;
-    _sessionIsPersisted = _supabase.currentUser != null;
     state = [];
     return id;
   }
@@ -69,7 +80,8 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
     List<Uint8List>? images,
   }) async {
     if (_isLoading) return;
-    final canPersist = _supabase.currentUser != null;
+    final authenticatedUserId = _supabase.currentUser?.id;
+    final canPersist = authenticatedUserId != null;
     final isNewSession = _sessionId == null;
     final localSessionId = _sessionId ?? _uuid.v4();
     _sessionId = localSessionId;
@@ -101,20 +113,27 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
     try {
       if (canPersist && (isNewSession || !_sessionIsPersisted)) {
         final title = text.length > 40 ? '${text.substring(0, 37)}...' : text;
-        final persistedSessionId = await _supabase.createChatSession(userId, title);
-        _sessionId = persistedSessionId;
-        _sessionIsPersisted = true;
-        state = state.map((message) => message.sessionId == localSessionId
-            ? ChatMessage(
-                id: message.id,
-                sessionId: persistedSessionId,
-                role: message.role,
-                content: message.content,
-                attachments: message.attachments,
-                createdAt: message.createdAt,
-                isLoading: message.isLoading,
-              )
-            : message).toList();
+        try {
+          // Never trust a profile-provided or placeholder identifier for ownership.
+          final persistedSessionId = await _supabase.createChatSession(authenticatedUserId!, title);
+          _sessionId = persistedSessionId;
+          _sessionIsPersisted = true;
+          state = state.map((message) => message.sessionId == localSessionId
+              ? ChatMessage(
+                  id: message.id,
+                  sessionId: persistedSessionId,
+                  role: message.role,
+                  content: message.content,
+                  attachments: message.attachments,
+                  createdAt: message.createdAt,
+                  isLoading: message.isLoading,
+                )
+              : message).toList();
+        } catch (e) {
+          // Persistence must never block the actual AI request.
+          debugPrint('CHAT: session persistence failed; continuing locally: $e');
+          _sessionIsPersisted = false;
+        }
       }
 
       final activeSession = _sessionId!;

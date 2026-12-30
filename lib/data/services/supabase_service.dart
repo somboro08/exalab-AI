@@ -160,6 +160,10 @@ class SupabaseService {
     return res['id'];
   }
 
+  Future<void> updateChatSessionTitle(String sessionId, String title) async {
+    await client.from('chat_sessions').update({'title': title}).eq('id', sessionId);
+  }
+
   Future<List<Map<String, dynamic>>> getChatSessions(String userId) async {
     return await client
         .from('chat_sessions')

@@ -36,6 +36,7 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
   String? _sessionId;
   bool _isLoading = false;
   bool _sessionIsPersisted = false;
+  Future<String>? _sessionCreation;
 
   ChatMessagesNotifier(this._supabase, this._gemini) : super([]);
 
@@ -52,20 +53,30 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
   /// Creates a session as soon as the composer receives focus.
   /// Reuses the current draft session to avoid duplicate rows.
   Future<String> ensureSession(String userId) async {
+    if (_sessionCreation != null) return _sessionCreation!;
     if (_sessionId != null) return _sessionId!;
-    final authenticatedUserId = _supabase.currentUser?.id;
+
     final localId = _uuid.v4();
     _sessionId = localId;
     state = [];
+    final authenticatedUserId = _supabase.currentUser?.id;
     if (authenticatedUserId == null) {
       _sessionIsPersisted = false;
       return localId;
     }
+
+    final creation = _persistDraftSession(authenticatedUserId, localId);
+    _sessionCreation = creation;
     try {
-      final persistedId = await _supabase.createChatSession(
-        authenticatedUserId,
-        'Nouveau clavardage',
-      );
+      return await creation;
+    } finally {
+      _sessionCreation = null;
+    }
+  }
+
+  Future<String> _persistDraftSession(String userId, String localId) async {
+    try {
+      final persistedId = await _supabase.createChatSession(userId, 'Nouveau clavardage');
       _sessionId = persistedId;
       _sessionIsPersisted = true;
       return persistedId;
@@ -106,6 +117,9 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
     List<Uint8List>? images,
   }) async {
     if (_isLoading) return;
+    if (_sessionCreation != null) {
+      await _sessionCreation;
+    }
     final authenticatedUserId = _supabase.currentUser?.id;
     final canPersist = authenticatedUserId != null;
     final isNewSession = _sessionId == null;
@@ -271,7 +285,7 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
   }
 
   String _makeChatTitle(String firstMessage) {
-    final normalized = firstMessage.replaceAll(RegExp(r'\\s+'), ' ').trim();
+    final normalized = firstMessage.replaceAll(RegExp(r'\s+'), ' ').trim();
     if (normalized.isEmpty) return 'Nouvelle conversation';
     final words = normalized.split(' ');
     final title = words.take(8).join(' ');

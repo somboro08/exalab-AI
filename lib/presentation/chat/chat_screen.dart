@@ -16,6 +16,7 @@ import 'package:uuid/uuid.dart';
 import '../../core/constants/app_colors.dart';
 import '../../data/models/models.dart';
 import '../../providers/chat_provider.dart';
+import '../../providers/auth_provider.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   final StudentProfile? studentProfile;

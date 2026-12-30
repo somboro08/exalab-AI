@@ -72,7 +72,9 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
     try {
       return await creation;
     } finally {
-      _sessionCreation = null;
+      if (identical(_sessionCreation, creation)) {
+        _sessionCreation = null;
+      }
     }
   }
 

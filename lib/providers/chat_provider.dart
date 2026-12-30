@@ -37,6 +37,7 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
   bool _isLoading = false;
   bool _sessionIsPersisted = false;
   Future<String>? _sessionCreation;
+  int _sessionGeneration = 0;
 
   ChatMessagesNotifier(this._supabase, this._gemini) : super([]);
 
@@ -65,7 +66,8 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
       return localId;
     }
 
-    final creation = _persistDraftSession(authenticatedUserId, localId);
+    final generation = _sessionGeneration;
+    final creation = _persistDraftSession(authenticatedUserId, localId, generation);
     _sessionCreation = creation;
     try {
       return await creation;
@@ -74,15 +76,17 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
     }
   }
 
-  Future<String> _persistDraftSession(String userId, String localId) async {
+  Future<String> _persistDraftSession(String userId, String localId, int generation) async {
     try {
       final persistedId = await _supabase.createChatSession(userId, 'Nouveau clavardage');
-      _sessionId = persistedId;
-      _sessionIsPersisted = true;
+      if (generation == _sessionGeneration) {
+        _sessionId = persistedId;
+        _sessionIsPersisted = true;
+      }
       return persistedId;
     } catch (e) {
       debugPrint('CHAT: draft session creation failed; keeping local session: $e');
-      _sessionIsPersisted = false;
+      if (generation == _sessionGeneration) _sessionIsPersisted = false;
       return localId;
     }
   }
@@ -316,6 +320,8 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
   }
 
   void clearSession() {
+    _sessionGeneration++;
+    _sessionCreation = null;
     _sessionId = null;
     _sessionIsPersisted = false;
     state = [];

@@ -67,9 +67,6 @@ Pour chaque résolution, je m'efforce de présenter les notions et propriétés 
     final text = _inputController.text.trim();
     if (text.isEmpty && _attachedFiles.isEmpty) return;
 
-    // The authenticated Supabase identity is the only valid owner UUID.
-    // Guest conversations are handled locally by ChatMessagesNotifier.
-    final userId = ref.read(supabaseServiceProvider).currentUser?.id ?? '';
     final files = List<File>.from(_attachedFiles);
 
     _inputController.clear();
@@ -78,7 +75,6 @@ Pour chaque résolution, je m'efforce de présenter les notions et propriétés 
 
     try {
       await ref.read(chatMessagesProvider.notifier).sendMessage(
-            userId: userId,
             text: text,
             student: widget.studentProfile,
             teacher: widget.teacherProfile,

@@ -49,6 +49,33 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
     state = messages;
   }
 
+  /// Creates a session as soon as the composer receives focus.
+  /// Reuses the current draft session to avoid duplicate rows.
+  Future<String> ensureSession(String userId) async {
+    if (_sessionId != null) return _sessionId!;
+    final authenticatedUserId = _supabase.currentUser?.id;
+    final localId = _uuid.v4();
+    _sessionId = localId;
+    state = [];
+    if (authenticatedUserId == null) {
+      _sessionIsPersisted = false;
+      return localId;
+    }
+    try {
+      final persistedId = await _supabase.createChatSession(
+        authenticatedUserId,
+        'Nouveau clavardage',
+      );
+      _sessionId = persistedId;
+      _sessionIsPersisted = true;
+      return persistedId;
+    } catch (e) {
+      debugPrint('CHAT: draft session creation failed; keeping local session: $e');
+      _sessionIsPersisted = false;
+      return localId;
+    }
+  }
+
   Future<String> createSession(String userId, String firstMessage) async {
     final title = firstMessage.length > 40
         ? '${firstMessage.substring(0, 37)}...'
@@ -206,6 +233,15 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
       }
 
       if (canPersist && mounted) {
+        // Set a meaningful title only after the first successful assistant answer.
+        if (historyForContext.isEmpty && _sessionIsPersisted) {
+          final generatedTitle = _makeChatTitle(text);
+          try {
+            await _supabase.updateChatSessionTitle(activeSession, generatedTitle);
+          } catch (e) {
+            debugPrint('CHAT: title update failed: $e');
+          }
+        }
         final assistantMessage = state.firstWhere((m) => m.id == loadingId);
         try {
           await _supabase.saveChatMessage(assistantMessage);
@@ -232,6 +268,14 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
     } finally {
       _isLoading = false;
     }
+  }
+
+  String _makeChatTitle(String firstMessage) {
+    final normalized = firstMessage.replaceAll(RegExp(r'\\s+'), ' ').trim();
+    if (normalized.isEmpty) return 'Nouvelle conversation';
+    final words = normalized.split(' ');
+    final title = words.take(8).join(' ');
+    return title.length > 52 ? '${title.substring(0, 49)}…' : title;
   }
 
   String _chatErrorMessage(Object error) {

@@ -72,7 +72,6 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
   }
 
   Future<void> sendMessage({
-    required String userId,
     required String text,
     StudentProfile? student,
     TeacherProfile? teacher,

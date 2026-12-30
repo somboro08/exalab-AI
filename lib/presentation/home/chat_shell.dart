@@ -167,7 +167,7 @@ class _ChatShellState extends ConsumerState<ChatShell> {
                   child: Row(children: [
                     Icon(Icons.menu_book_outlined, size: 17, color: AppColors.primary),
                     SizedBox(width: 9),
-                    Expanded(child: Text('Méthode, rigueur et démonstration', style: TextStyle(fontSize: 12, color: Color(0xFF777777))),
+                    Expanded(child: Text('Méthode, rigueur et démonstration', style: TextStyle(fontSize: 12, color: Color(0xFF777777)))),
                   ]),
                 ),
               ],

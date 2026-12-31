@@ -6,7 +6,7 @@ import 'package:markdown/markdown.dart' as md;
 /// KaTeX-backed renderer for the latex nodes emitted by flutter_markdown_latex.
 class KatexMarkdownElementBuilder extends MarkdownElementBuilder {
   final TextStyle? textStyle;
-  const KatexMarkdownElementBuilder({this.textStyle});
+  KatexMarkdownElementBuilder({this.textStyle});
 
   @override
   Widget visitElementAfter(md.Element element, TextStyle? preferredStyle) {

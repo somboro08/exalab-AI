@@ -282,8 +282,8 @@ class _ChatShellState extends ConsumerState<ChatShell> {
           child: wide && child != null
               ? Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1120),
-                    child: SizedBox.expand(child: child!),
+                    constraints: const BoxConstraints(maxWidth: 1000),
+                    child: child!,
                   ),
                 )
               : child ?? ChatScreen(

@@ -3,8 +3,7 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:katex/katex.dart';
 import 'package:markdown/markdown.dart' as md;
 
-/// Renders markdown LaTeX nodes with the pure-Dart KaTeX port.
-/// Invalid expressions are replaced with a quiet, readable fallback.
+/// KaTeX-backed renderer for the latex nodes emitted by flutter_markdown_latex.
 class KatexMarkdownElementBuilder extends MarkdownElementBuilder {
   final TextStyle? textStyle;
   const KatexMarkdownElementBuilder({this.textStyle});
@@ -13,10 +12,10 @@ class KatexMarkdownElementBuilder extends MarkdownElementBuilder {
   Widget visitElementAfter(md.Element element, TextStyle? preferredStyle) {
     final source = element.textContent.trim();
     if (source.isEmpty) return const SizedBox.shrink();
-    final explicitDisplay = element.attributes['displayMode'] == 'true' ||
-        element.attributes['display-mode'] == 'true' ||
-        element.attributes['display'] == 'true';
-    final display = explicitDisplay || source.length > 76;
+
+    final mathStyle = element.attributes['MathStyle'];
+    final isBlock = element.attributes['isBlock'] == 'true';
+    final display = mathStyle == 'display' || isBlock || source.length > 76;
     final style = textStyle ?? preferredStyle;
     final math = Math(
       source,
@@ -29,16 +28,20 @@ class KatexMarkdownElementBuilder extends MarkdownElementBuilder {
         style: TextStyle(fontSize: 12, color: Colors.grey, fontStyle: FontStyle.italic),
       ),
     );
-    if (!display) return math;
+    final scrollable = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.antiAlias,
+      child: math,
+    );
+
+    if (!display && !isBlock) {
+      return Text.rich(TextSpan(children: [
+        WidgetSpan(alignment: PlaceholderAlignment.middle, child: scrollable),
+      ]));
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Align(
-        alignment: Alignment.center,
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: math,
-        ),
-      ),
+      child: Align(alignment: Alignment.center, child: scrollable),
     );
   }
 }

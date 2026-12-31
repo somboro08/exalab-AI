@@ -1,13 +1,14 @@
 # syntax=docker/dockerfile:1
 
 # Build Flutter Web from a clean Debian base.
-# Avoid prebuilt Flutter images whose non-root file ownership is incompatible
-# with Render's rootless BuildKit user-namespace mapping.
+# Avoid prebuilt Flutter images whose file ownership is incompatible with
+# Render's rootless BuildKit user-namespace mapping.
 FROM debian:bookworm-slim AS build
 
 ENV DEBIAN_FRONTEND=noninteractive \
     FLUTTER_HOME=/opt/flutter \
     PUB_CACHE=/root/.pub-cache \
+    TAR_OPTIONS=--no-same-owner \
     PATH="/opt/flutter/bin:/opt/flutter/bin/cache/dart-sdk/bin:${PATH}"
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -21,6 +22,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Pin the SDK to the same release used by GitHub Actions.
+# TAR_OPTIONS prevents Flutter's downloaded archives from restoring upstream
+# UID/GID values that Render's rootless builder cannot represent.
 RUN git clone --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git /opt/flutter \
     && git config --global --add safe.directory /opt/flutter \
     && flutter --version \
@@ -44,7 +47,7 @@ ARG GOOGLE_WEB_CLIENT_ID
 RUN set -eu; \
     test -n "$SUPABASE_URL" || { echo "SUPABASE_URL is required"; exit 1; }; \
     test -n "$SUPABASE_ANON_KEY" || { echo "SUPABASE_ANON_KEY is required"; exit 1; }; \
-    printf 'SUPABASE_URL=%s\\nSUPABASE_ANON_KEY=%s\\n' \
+    printf 'SUPABASE_URL=%s\nSUPABASE_ANON_KEY=%s\n' \
       "$SUPABASE_URL" "$SUPABASE_ANON_KEY" > .env
 
 RUN flutter build web --release --no-tree-shake-icons \

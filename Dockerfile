@@ -1,8 +1,31 @@
 # syntax=docker/dockerfile:1
 
-# Build Flutter Web with the same SDK version used by CI.
-# Use the web-only image to avoid carrying Android tooling into Render's build.
-FROM plugfox/flutter:3.50.4-web AS build
+# Build Flutter Web from a clean Debian base.
+# Avoid prebuilt Flutter images whose non-root file ownership is incompatible
+# with Render's rootless BuildKit user-namespace mapping.
+FROM debian:bookworm-slim AS build
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    FLUTTER_HOME=/opt/flutter \
+    PUB_CACHE=/root/.pub-cache \
+    PATH="/opt/flutter/bin:/opt/flutter/bin/cache/dart-sdk/bin:${PATH}"
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates \
+      git \
+      curl \
+      unzip \
+      xz-utils \
+      zip \
+      libglu1-mesa \
+    && rm -rf /var/lib/apt/lists/*
+
+# Pin the SDK to the same release used by GitHub Actions.
+RUN git clone --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git /opt/flutter \
+    && git config --global --add safe.directory /opt/flutter \
+    && flutter --version \
+    && flutter config --enable-web \
+    && flutter precache --web
 
 WORKDIR /app
 
@@ -21,11 +44,10 @@ ARG GOOGLE_WEB_CLIENT_ID
 RUN set -eu; \
     test -n "$SUPABASE_URL" || { echo "SUPABASE_URL is required"; exit 1; }; \
     test -n "$SUPABASE_ANON_KEY" || { echo "SUPABASE_ANON_KEY is required"; exit 1; }; \
-    printf 'SUPABASE_URL=%s\nSUPABASE_ANON_KEY=%s\n' \
+    printf 'SUPABASE_URL=%s\\nSUPABASE_ANON_KEY=%s\\n' \
       "$SUPABASE_URL" "$SUPABASE_ANON_KEY" > .env
 
-RUN flutter config --enable-web && \
-    flutter build web --release --no-tree-shake-icons \
+RUN flutter build web --release --no-tree-shake-icons \
       --dart-define="SUPABASE_URL=$SUPABASE_URL" \
       --dart-define="SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY" \
       --dart-define="GOOGLE_WEB_CLIENT_ID=$GOOGLE_WEB_CLIENT_ID"

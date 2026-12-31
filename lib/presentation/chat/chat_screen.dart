@@ -85,7 +85,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       _programmaticScroll = true;
       Scrollable.ensureVisible(target, alignment: 0, duration: const Duration(milliseconds: 240)).whenComplete(() {
         _programmaticScroll = false;
-        _followStream = false;
       });
     });
   }

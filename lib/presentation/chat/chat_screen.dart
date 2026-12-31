@@ -10,6 +10,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_markdown_latex/flutter_markdown_latex.dart';
@@ -75,7 +76,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Future<void> _pickFile() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['tex', 'txt'],
+      allowedExtensions: ['tex', 'txt', 'pdf', 'doc', 'docx', 'png', 'jpg', 'jpeg'],
       allowMultiple: true,
     );
     if (result != null) {
@@ -87,10 +88,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
   }
 
-  Future<void> _pickImage() async {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("L'analyse des photos et des PDF sera activée avec le module OCR et extraction documentaire.")),
+  Future<void> _pickImage({bool camera = false}) async {
+    final picker = ImagePicker();
+    final image = await picker.pickImage(
+      source: camera ? ImageSource.camera : ImageSource.gallery,
+      imageQuality: 88,
+      maxWidth: 2200,
     );
+    if (image != null && mounted) {
+      setState(() => _attachedFiles.add(File(image.path)));
+    }
   }
 
   void _scrollToBottom() {
@@ -663,12 +670,12 @@ class _ThinkingIndicatorState extends State<_ThinkingIndicator> {
 
 // ─── Input bar ───────────────────────────────────────────────
 
-class _GrokInputBar extends StatelessWidget {
+class _GrokInputBar extends StatefulWidget {
   final TextEditingController controller;
   final bool isLoading;
   final VoidCallback onSend;
   final VoidCallback onPickFile;
-  final VoidCallback onPickImage;
+  final Future<void> Function({bool camera}) onPickImage;
   final VoidCallback onFocus;
 
   const _GrokInputBar({
@@ -681,14 +688,69 @@ class _GrokInputBar extends StatelessWidget {
   });
 
   @override
+  State<_GrokInputBar> createState() => _GrokInputBarState();
+}
+
+class _GrokInputBarState extends State<_GrokInputBar> {
+  final FocusNode _focusNode = FocusNode();
+  bool _expanded = false;
+  bool _hasText = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _hasText = widget.controller.text.trim().isNotEmpty;
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  Future<void> _showAttachments() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Ajouter à votre message', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Ouvrir la caméra'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: true); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Ouvrir la galerie'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: false); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.attach_file_rounded),
+              title: const Text('Sélectionner un fichier'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickFile(); },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final isDesktop = MediaQuery.sizeOf(context).width >= 1024;
+    final desktop = MediaQuery.sizeOf(context).width >= 1024;
     return Container(
-      padding: EdgeInsets.only(
-        left: isDesktop ? 28 : 12,
-        right: isDesktop ? 28 : 12,
-        top: isDesktop ? 14 : 10,
-        bottom: MediaQuery.of(context).padding.bottom + (isDesktop ? 14 : 10),
+      padding: EdgeInsets.fromLTRB(
+        desktop ? 28 : 12, 10, desktop ? 28 : 12,
+        MediaQuery.of(context).padding.bottom + (desktop ? 14 : 8),
       ),
       decoration: const BoxDecoration(
         color: Colors.white,
@@ -697,102 +759,119 @@ class _GrokInputBar extends StatelessWidget {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 900),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              GestureDetector(
-                onTap: () {
-                  showModalBottomSheet(
-                    context: context,
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-                    ),
-                    builder: (_) => SafeArea(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ListTile(
-                            leading: const Icon(Icons.photo_camera_outlined),
-                            title: const Text('Prendre une photo'),
-                            onTap: () {
-                              Navigator.pop(context);
-                              onPickImage();
-                            },
-                          ),
-                          ListTile(
-                            leading: const Icon(Icons.attach_file_rounded),
-                            title: const Text('Joindre un fichier'),
-                            onTap: () {
-                              Navigator.pop(context);
-                              onPickFile();
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-                child: Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF0F0F0),
-                    borderRadius: BorderRadius.circular(21),
-                  ),
-                  child: const Icon(Icons.add, size: 22, color: Color(0xFF555555)),
-                ),
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(8, 10, 8, 7),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8F8F8),
+                borderRadius: BorderRadius.circular(26),
+                border: Border.all(color: _focusNode.hasFocus ? const Color(0xFFE0E5F5) : const Color(0xFFF0F0F0)),
+                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.035), blurRadius: 18, offset: const Offset(0, 4))],
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Container(
-                  constraints: const BoxConstraints(maxHeight: 160),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF5F5F5),
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: TextField(
-                    controller: controller,
-                    maxLines: 5,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: widget.controller,
+                    focusNode: _focusNode,
                     minLines: 1,
+                    maxLines: _expanded ? 12 : 5,
                     textCapitalization: TextCapitalization.sentences,
-                    style: const TextStyle(fontSize: 15.5, height: 1.4),
+                    keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.newline,
+                    style: const TextStyle(fontSize: 16, height: 1.42, color: Color(0xFF202124)),
                     decoration: const InputDecoration(
-                      hintText: 'Posez une question…',
-                      hintStyle: TextStyle(color: Color(0xFF999999), fontSize: 15.5),
+                      hintText: 'Posez une question',
+                      hintStyle: TextStyle(color: Color(0xFF929292), fontSize: 16),
                       border: InputBorder.none,
-                      contentPadding: EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                      isCollapsed: true,
+                      contentPadding: EdgeInsets.fromLTRB(12, 4, 12, 10),
                     ),
-                    onTap: onFocus,
-                    onSubmitted: (_) => onSend(),
+                    onTap: () {
+                      setState(() => _expanded = true);
+                      widget.onFocus();
+                    },
+                    onChanged: (value) => setState(() => _hasText = value.trim().isNotEmpty),
                   ),
-                ),
+                  const SizedBox(height: 7),
+                  Row(
+                    children: [
+                      _ComposerButton(icon: Icons.add_rounded, tooltip: 'Ajouter', onTap: _showAttachments),
+                      const SizedBox(width: 8),
+                      if (_expanded)
+                        _ComposerButton(
+                          icon: Icons.unfold_less_rounded,
+                          tooltip: 'Réduire le champ',
+                          onTap: () {
+                            _focusNode.unfocus();
+                            setState(() => _expanded = false);
+                          },
+                        ),
+                      const Spacer(),
+                      if (widget.isLoading)
+                        const Padding(
+                          padding: EdgeInsets.only(right: 10),
+                          child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                        ),
+                      _ComposerButton(
+                        icon: Icons.mic_none_rounded,
+                        tooltip: 'Enregistrer un audio',
+                        onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('L’enregistrement audio sera activé avec le module de traitement audio.')),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      GestureDetector(
+                        onTap: widget.isLoading || !_hasText ? null : () {
+                          widget.onSend();
+                          setState(() { _hasText = false; _expanded = false; });
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 11),
+                          decoration: BoxDecoration(
+                            color: _hasText && !widget.isLoading ? Colors.black : const Color(0xFFE5E5E5),
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.arrow_upward_rounded, size: 18, color: _hasText && !widget.isLoading ? Colors.white : const Color(0xFF888888)),
+                            const SizedBox(width: 6),
+                            Text('Envoyer', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _hasText && !widget.isLoading ? Colors.white : const Color(0xFF888888))),
+                          ]),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              if (isLoading) ...[
-                const Text('Envoi…', style: TextStyle(fontSize: 12, color: Color(0xFF7B847D))),
-                const SizedBox(width: 8),
-              ],
-              const SizedBox(width: 10),
-              GestureDetector(
-                onTap: isLoading ? null : onSend,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: isLoading ? const Color(0xFFE0E0E0) : AppColors.primary,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    isLoading ? Icons.stop_rounded : Icons.arrow_upward_rounded,
-                    color: isLoading ? const Color(0xFF666666) : Colors.white,
-                    size: 20,
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+class _ComposerButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  const _ComposerButton({required this.icon, required this.tooltip, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: Material(
+      color: const Color(0xFFEFEFEF),
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 22, color: const Color(0xFF333333))),
+      ),
+    ),
+  );
 }

@@ -14,12 +14,39 @@ class SettingsScreen extends ConsumerWidget {
     final s = ref.watch(appSettingsProvider);
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     Future<void> choose(String title, List<String> options, String selected, ValueChanged<String> save) async {
-      await showModalBottomSheet<void>(context: context, showDragHandle: true, builder: (sheet) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Padding(padding: const EdgeInsets.all(16), child: Text(title, style: Theme.of(context).textTheme.titleLarge)),
-        ...options.map((v) => ListTile(title: Text(v), trailing: v == selected ? const Icon(Icons.check_rounded, color: Colors.deepPurple) : null, onTap: () { save(v); Navigator.pop(sheet); })),
-        const SizedBox(height: 12),
-      ])));
+      final desktop = MediaQuery.sizeOf(context).width >= 1024;
+      if (desktop) {
+        await showDialog<void>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+            title: Text(title),
+            content: SizedBox(
+              width: 340,
+              child: Column(mainAxisSize: MainAxisSize.min, children: options.map((v) => ListTile(
+                title: Text(v),
+                trailing: v == selected ? const Icon(Icons.check_rounded, color: Colors.deepPurple) : null,
+                onTap: () { save(v); Navigator.pop(dialog); },
+              )).toList()),
+            ),
+          ),
+        );
+        return;
+      }
+      await showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (sheet) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(padding: const EdgeInsets.all(16), child: Text(title, style: Theme.of(context).textTheme.titleLarge)),
+          ...options.map((v) => ListTile(
+            title: Text(v),
+            trailing: v == selected ? const Icon(Icons.check_rounded, color: Colors.deepPurple) : null,
+            onTap: () { save(v); Navigator.pop(sheet); },
+          )),
+          const SizedBox(height: 12),
+        ])),
+      );
     }
+
     Widget row(IconData icon, String title, String value, VoidCallback tap) => ListTile(leading: Icon(icon, color: muted), title: Text(title), subtitle: value.isEmpty ? null : Text(value, style: TextStyle(color: muted, fontSize: 12)), trailing: Icon(Icons.chevron_right_rounded, color: muted), onTap: tap);
     Widget section(String title, List<Widget> children) => Padding(padding: const EdgeInsets.only(bottom: 22), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(padding: const EdgeInsets.fromLTRB(5, 0, 5, 8), child: Text(title.toUpperCase(), style: TextStyle(color: muted, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1))),

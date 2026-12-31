@@ -114,15 +114,18 @@ Deno.serve(async (request) => {
       .map((entry: any) => ({ role: entry.role, parts: [{ text: entry.content.slice(0, 12_000) }] }));
     contents.push({ role: "user", parts: [{ text: message }] });
 
+    const generationStartedAt = Date.now();
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        signal: AbortSignal.timeout(55_000),
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemInstruction }] },
           contents,
-          generationConfig: { maxOutputTokens: 8192, thinkingConfig: { thinkingLevel: "high" } },
+          // Flash with a bounded reasoning budget avoids multi-minute high-thinking requests.
+          generationConfig: { maxOutputTokens: 4096, thinkingConfig: { thinkingBudget: 1024 } },
         }),
       },
     );
@@ -132,6 +135,7 @@ Deno.serve(async (request) => {
       return json({ error: "La génération de la réponse a échoué. Réessaie dans un instant." }, 502);
     }
 
+    console.log(`Gemini generation HTTP ${response.status} in ${Date.now() - generationStartedAt}ms; RAG matches=${retrieved.length}`);
     const result = await response.json();
     const answer = result?.candidates?.[0]?.content?.parts
       ?.map((part: any) => typeof part?.text === "string" ? part.text : "")

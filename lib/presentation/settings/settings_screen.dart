@@ -90,7 +90,7 @@ class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
     setState(() => _saving = true);
     try {
       await Supabase.instance.client.auth.updateUser(UserAttributes(
-        email: _email.text.trim().isEmpty ? null : _email.text.trim(),
+        email: _email.text.trim() == Supabase.instance.client.auth.currentUser?.email ? null : _email.text.trim(),
         data: {'full_name': _name.text.trim(), 'avatar_url': _avatar.text.trim()},
       ));
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profil mis à jour. Une confirmation peut être requise pour le nouvel e-mail.')));

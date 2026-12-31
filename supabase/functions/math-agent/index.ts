@@ -116,45 +116,85 @@ Deno.serve(async (request) => {
 
     const generationStartedAt = Date.now();
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        signal: AbortSignal.timeout(55_000),
+        signal: request.signal,
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemInstruction }] },
           contents,
-          // Flash with a bounded reasoning budget avoids multi-minute high-thinking requests.
-          generationConfig: { maxOutputTokens: 4096, thinkingConfig: { thinkingBudget: 1024 } },
+          generationConfig: { maxOutputTokens: 4096, thinkingConfig: { thinkingBudget: 512 } },
         }),
       },
     );
-    if (!response.ok) {
+    if (!response.ok || !response.body) {
       const providerError = await response.text();
-      console.error("Gemini generation failed:", response.status, providerError.slice(0, 500));
+      console.error("Gemini streaming failed:", response.status, providerError.slice(0, 500));
       return json({ error: "La génération de la réponse a échoué. Réessaie dans un instant." }, 502);
     }
 
-    console.log(`Gemini generation HTTP ${response.status} in ${Date.now() - generationStartedAt}ms; RAG matches=${retrieved.length}`);
-    const result = await response.json();
-    const answer = result?.candidates?.[0]?.content?.parts
-      ?.map((part: any) => typeof part?.text === "string" ? part.text : "")
-      .join("") ?? "";
-    if (!answer.trim()) return json({ error: "Le modèle n'a pas renvoyé de réponse exploitable." }, 502);
+    console.log(`Gemini streaming HTTP ${response.status} in ${Date.now() - generationStartedAt}ms; RAG matches=${retrieved.length}`);
+    const sourceList = retrieved.map((item) => ({
+      title: item.source_title,
+      type: item.source_type,
+      level: item.level,
+      institution: item.institution,
+      department: item.department,
+      year: item.academic_year,
+      page: item.page_number,
+      similarity: item.similarity,
+    }));
 
-    return json({
-      answer,
-      sources: retrieved.map((item) => ({
-        title: item.source_title,
-        type: item.source_type,
-        level: item.level,
-        institution: item.institution,
-        department: item.department,
-        year: item.academic_year,
-        page: item.page_number,
-        similarity: item.similarity,
-      })),
-      retrieval: { enabled: true, matches: retrieved.length },
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        const reader = response.body!.getReader();
+        const decoder = new TextDecoder();
+        let pending = "";
+        try {
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            pending += decoder.decode(value, { stream: true });
+            const lines = pending.split("\n");
+            pending = lines.pop() ?? "";
+            for (const line of lines) {
+              if (!line.startsWith("data:")) continue;
+              const raw = line.slice(5).trim();
+              if (!raw || raw === "[DONE]") continue;
+              try {
+                const payload = JSON.parse(raw);
+                const delta = payload?.candidates?.[0]?.content?.parts
+                  ?.map((part: any) => typeof part?.text === "string" ? part.text : "")
+                  .join("") ?? "";
+                if (delta) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ delta })}\n\n`));
+              } catch (parseError) {
+                console.warn("Ignoring malformed Gemini stream event:", parseError);
+              }
+            }
+          }
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ sources: sourceList, retrieval: { enabled: true, matches: retrieved.length } })}\n\n`));
+          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+          controller.close();
+        } catch (error) {
+          console.error("Gemini stream interrupted:", error);
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: "Le flux IA a été interrompu. Réessaie." })}\n\n`));
+          controller.close();
+        } finally {
+          reader.releaseLock();
+        }
+      },
+      cancel() { response.body?.cancel(); },
+    });
+    return new Response(stream, {
+      status: 200,
+      headers: {
+        ...corsHeaders,
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        "Connection": "keep-alive",
+        "X-Accel-Buffering": "no",
+      },
     });
   } catch (error) {
     console.error("math-agent error:", error);

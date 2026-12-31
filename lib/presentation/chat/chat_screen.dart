@@ -531,7 +531,5487 @@ class _ChatBubbleState extends State<_ChatBubble> {
 
 String _normalizeMathDelimiters(String input) {
   return input
-      .replaceAll(r'\\(', r'$')
+      .replaceAll(r'\(', r'
+      .replaceAll(r'\)', r'
+      .replaceAll(r'\[', r'$')
+      .replaceAll(r'\]', r'$');
+}
+
+class _MessageContent extends StatelessWidget {
+  final ChatMessage message;
+  final bool isUser;
+
+  const _MessageContent({required this.message, required this.isUser});
+
+  Future<void> _onTapLink(String text, String? href, String title) async {
+    if (href == null) return;
+    final uri = Uri.tryParse(href);
+    if (uri != null && await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textColor = isUser ? Colors.white : AppColors.textPrimary;
+    final linkColor = isUser ? Colors.white : AppColors.primary;
+
+    return MarkdownBody(
+      data: _normalizeMathDelimiters(message.content),
+      selectable: true,
+      onTapLink: _onTapLink,
+      builders: {
+        'latex': LatexElementBuilder(
+          textStyle: TextStyle(
+            color: textColor,
+            fontWeight: FontWeight.w500,
+            fontSize: 15.5,
+          ),
+        ),
+      },
+      extensionSet: md.ExtensionSet(
+        [
+          ...md.ExtensionSet.gitHubFlavored.blockSyntaxes,
+          LatexBlockSyntax(),
+          const md.TableSyntax(),
+        ],
+        [
+          md.EmojiSyntax(),
+          ...md.ExtensionSet.gitHubFlavored.inlineSyntaxes,
+          LatexInlineSyntax(),
+        ],
+      ),
+      styleSheet: MarkdownStyleSheet(
+        p: TextStyle(
+          color: textColor,
+          fontSize: 15.5,
+          height: 1.55,
+        ),
+        strong: TextStyle(
+          color: textColor,
+          fontWeight: FontWeight.w700,
+          fontSize: 15.5,
+        ),
+        em: TextStyle(
+          color: textColor,
+          fontStyle: FontStyle.italic,
+          fontSize: 15.5,
+        ),
+        listBullet: TextStyle(
+          color: textColor,
+          fontSize: 15.5,
+        ),
+        a: TextStyle(
+          color: linkColor,
+          decoration: TextDecoration.underline,
+          fontWeight: FontWeight.w500,
+        ),
+        code: TextStyle(
+          backgroundColor: isUser ? Colors.white24 : const Color(0xFFF0F0F0),
+          color: isUser ? Colors.white : AppColors.primary,
+          fontSize: 13.5,
+        ),
+        codeblockDecoration: BoxDecoration(
+          color: isUser ? Colors.white10 : const Color(0xFFF5F5F5),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        blockquote: TextStyle(
+          color: isUser ? Colors.white70 : AppColors.textSecondary,
+          fontSize: 14.5,
+        ),
+        blockquoteDecoration: const BoxDecoration(),
+        h1: TextStyle(
+          color: textColor,
+          fontSize: 19,
+          fontWeight: FontWeight.w700,
+        ),
+        h2: TextStyle(
+          color: textColor,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+        ),
+        h3: TextStyle(
+          color: textColor,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
+        // Tables
+        tableHead: TextStyle(
+          color: textColor,
+          fontWeight: FontWeight.w700,
+          fontSize: 14.5,
+        ),
+        tableBody: TextStyle(
+          color: textColor,
+          fontSize: 14.5,
+        ),
+        tableBorder: TableBorder.all(
+          color: isUser ? Colors.white38 : AppColors.divider,
+          width: 1,
+        ),
+        tableHeadAlign: TextAlign.left,
+        tableCellsPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        tableColumnWidth: const IntrinsicColumnWidth(),
+      ),
+    );
+  }
+}
+
+// ─── Thinking indicator ──────────────────────────────────────
+
+class _ThinkingIndicator extends StatefulWidget {
+  const _ThinkingIndicator();
+
+  @override
+  State<_ThinkingIndicator> createState() => _ThinkingIndicatorState();
+}
+
+class _ThinkingIndicatorState extends State<_ThinkingIndicator> {
+  int _step = 0;
+  final List<String> _steps = [
+    'Réflexion…',
+    'Analyse du problème…',
+    'Recherche de théorèmes…',
+    'Construction de la solution…',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _cycleSteps();
+  }
+
+  void _cycleSteps() async {
+    while (mounted) {
+      await Future.delayed(const Duration(milliseconds: 1600));
+      if (!mounted) return;
+      setState(() => _step = (_step + 1) % _steps.length);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14, right: 40),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor:
+                      AlwaysStoppedAnimation(AppColors.primary.withOpacity(0.7)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 350),
+                transitionBuilder: (child, anim) =>
+                    FadeTransition(opacity: anim, child: child),
+                child: Text(
+                  _steps[_step],
+                  key: ValueKey(_step),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Input bar ───────────────────────────────────────────────
+
+class _GrokInputBar extends StatefulWidget {
+  final TextEditingController controller;
+  final bool isLoading;
+  final VoidCallback onSend;
+  final VoidCallback onPickFile;
+  final Future<void> Function({bool camera}) onPickImage;
+  final VoidCallback onFocus;
+  final bool hasAttachments;
+  final ValueChanged<File> onAttachRecorded;
+  final VoidCallback onStop;
+
+  const _GrokInputBar({
+    required this.controller,
+    required this.isLoading,
+    required this.onSend,
+    required this.onPickFile,
+    required this.onPickImage,
+    required this.onFocus,
+    required this.hasAttachments,
+    required this.onAttachRecorded,
+    required this.onStop,
+  });
+
+  @override
+  State<_GrokInputBar> createState() => _GrokInputBarState();
+}
+
+class _GrokInputBarState extends State<_GrokInputBar> {
+  final FocusNode _focusNode = FocusNode();
+  final AudioRecorder _recorder = AudioRecorder();
+  bool _recording = false;
+  bool _expanded = false;
+  bool _hasText = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _hasText = widget.controller.text.trim().isNotEmpty;
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    _recorder.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggleRecording() async {
+    if (_recording) {
+      final path = await _recorder.stop();
+      if (!mounted) return;
+      setState(() => _recording = false);
+      if (path != null && path.isNotEmpty) {
+        widget.onAttachRecorded(File(path));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enregistrement ajouté aux pièces jointes.')));
+      }
+      return;
+    }
+    try {
+      if (!await _recorder.hasPermission()) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Autorise le microphone pour enregistrer un audio.')));
+        return;
+      }
+      final directory = await getTemporaryDirectory();
+      final path = '${directory.path}/exalab_audio_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 128000, sampleRate: 44100), path: path);
+      if (mounted) setState(() => _recording = true);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Enregistrement impossible : $error')));
+    }
+  }
+
+  Future<void> _showAttachments() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Ajouter à votre message', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Ouvrir la caméra'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: true); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Ouvrir la galerie'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: false); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.attach_file_rounded),
+              title: const Text('Sélectionner un fichier'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickFile(); },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final desktop = MediaQuery.sizeOf(context).width >= 1024;
+    final canSend = _hasText || widget.hasAttachments;
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        desktop ? 16 : 10, 8, desktop ? 16 : 10,
+        MediaQuery.of(context).padding.bottom + (desktop ? 14 : 8),
+      ),
+      decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: double.infinity),
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(8, 10, 8, 7),
+              decoration: BoxDecoration(
+                color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF292B30) : const Color(0xFFF3F4F6),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: widget.controller,
+                    focusNode: _focusNode,
+                    minLines: 1,
+                    maxLines: _expanded ? 12 : 5,
+                    textCapitalization: TextCapitalization.sentences,
+                    keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.newline,
+                    style: TextStyle(fontSize: 16, height: 1.42, color: Theme.of(context).colorScheme.onSurface),
+                    decoration: const InputDecoration(
+                      hintText: 'Posez une question',
+                      hintStyle: TextStyle(color: Color(0xFF929292), fontSize: 16),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      errorBorder: InputBorder.none,
+                      focusedErrorBorder: InputBorder.none,
+                      isCollapsed: true,
+                      contentPadding: EdgeInsets.fromLTRB(12, 4, 12, 10),
+                    ),
+                    onTap: () {
+                      setState(() => _expanded = true);
+                      widget.onFocus();
+                    },
+                    onChanged: (value) => setState(() => _hasText = value.trim().isNotEmpty),
+                  ),
+                  const SizedBox(height: 7),
+                  Row(
+                    children: [
+                      _ComposerButton(icon: Icons.add_rounded, tooltip: 'Ajouter', onTap: _showAttachments),
+                      const SizedBox(width: 8),
+                      if (_expanded)
+                        _ComposerButton(
+                          icon: Icons.unfold_less_rounded,
+                          tooltip: 'Réduire le champ',
+                          onTap: () {
+                            _focusNode.unfocus();
+                            setState(() => _expanded = false);
+                          },
+                        ),
+                      const Spacer(),
+                      if (widget.isLoading)
+                        _ComposerButton(icon: Icons.stop_rounded, tooltip: 'Arrêter la génération', active: true, onTap: widget.onStop),
+                      if (widget.isLoading)
+                        const Padding(
+                          padding: EdgeInsets.only(right: 10),
+                          child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                        ),
+                      _ComposerButton(
+                        icon: _recording ? Icons.stop_rounded : Icons.mic_none_rounded,
+                        tooltip: _recording ? 'Arrêter l’enregistrement' : 'Enregistrer un audio',
+                        active: _recording,
+                        onTap: _toggleRecording,
+                      ),
+                      const SizedBox(width: 8),
+                      if (!widget.isLoading) GestureDetector(
+                        onTap: !canSend ? null : () {
+                          widget.onSend();
+                          setState(() { _hasText = false; _expanded = false; });
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 11),
+                          decoration: BoxDecoration(
+                            color: canSend && !widget.isLoading ? Colors.black : const Color(0xFFE5E5E5),
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.arrow_upward_rounded, size: 18, color: canSend && !widget.isLoading ? Colors.white : const Color(0xFF888888)),
+                            const SizedBox(width: 6),
+                            Text('Envoyer', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _hasText && !widget.isLoading ? Colors.white : const Color(0xFF888888))),
+                          ]),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ComposerButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final bool active;
+  const _ComposerButton({required this.icon, required this.tooltip, required this.onTap, this.active = false});
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: Material(
+      color: active ? const Color(0xFFFFE5E5) : const Color(0xFFEFEFEF),
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 22, color: active ? const Color(0xFFD93025) : const Color(0xFF333333))),
+      ),
+    ),
+  );
+}
+).allMatches(value).length;
+  if (delimiterCount.isOdd) {
+    final index = value.lastIndexOf(r'$');
+    if (index >= 0) value = value.replaceRange(index, index + 1, r'\\$');
+  }
+  return value;
+}
+
+class _MessageContent extends StatelessWidget {
+  final ChatMessage message;
+  final bool isUser;
+
+  const _MessageContent({required this.message, required this.isUser});
+
+  Future<void> _onTapLink(String text, String? href, String title) async {
+    if (href == null) return;
+    final uri = Uri.tryParse(href);
+    if (uri != null && await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textColor = isUser ? Colors.white : AppColors.textPrimary;
+    final linkColor = isUser ? Colors.white : AppColors.primary;
+
+    return MarkdownBody(
+      data: _normalizeMathDelimiters(message.content),
+      selectable: true,
+      onTapLink: _onTapLink,
+      builders: {
+        'latex': LatexElementBuilder(
+          textStyle: TextStyle(
+            color: textColor,
+            fontWeight: FontWeight.w500,
+            fontSize: 15.5,
+          ),
+        ),
+      },
+      extensionSet: md.ExtensionSet(
+        [
+          ...md.ExtensionSet.gitHubFlavored.blockSyntaxes,
+          LatexBlockSyntax(),
+          const md.TableSyntax(),
+        ],
+        [
+          md.EmojiSyntax(),
+          ...md.ExtensionSet.gitHubFlavored.inlineSyntaxes,
+          LatexInlineSyntax(),
+        ],
+      ),
+      styleSheet: MarkdownStyleSheet(
+        p: TextStyle(
+          color: textColor,
+          fontSize: 15.5,
+          height: 1.55,
+        ),
+        strong: TextStyle(
+          color: textColor,
+          fontWeight: FontWeight.w700,
+          fontSize: 15.5,
+        ),
+        em: TextStyle(
+          color: textColor,
+          fontStyle: FontStyle.italic,
+          fontSize: 15.5,
+        ),
+        listBullet: TextStyle(
+          color: textColor,
+          fontSize: 15.5,
+        ),
+        a: TextStyle(
+          color: linkColor,
+          decoration: TextDecoration.underline,
+          fontWeight: FontWeight.w500,
+        ),
+        code: TextStyle(
+          backgroundColor: isUser ? Colors.white24 : const Color(0xFFF0F0F0),
+          color: isUser ? Colors.white : AppColors.primary,
+          fontSize: 13.5,
+        ),
+        codeblockDecoration: BoxDecoration(
+          color: isUser ? Colors.white10 : const Color(0xFFF5F5F5),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        blockquote: TextStyle(
+          color: isUser ? Colors.white70 : AppColors.textSecondary,
+          fontSize: 14.5,
+        ),
+        blockquoteDecoration: const BoxDecoration(),
+        h1: TextStyle(
+          color: textColor,
+          fontSize: 19,
+          fontWeight: FontWeight.w700,
+        ),
+        h2: TextStyle(
+          color: textColor,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+        ),
+        h3: TextStyle(
+          color: textColor,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
+        // Tables
+        tableHead: TextStyle(
+          color: textColor,
+          fontWeight: FontWeight.w700,
+          fontSize: 14.5,
+        ),
+        tableBody: TextStyle(
+          color: textColor,
+          fontSize: 14.5,
+        ),
+        tableBorder: TableBorder.all(
+          color: isUser ? Colors.white38 : AppColors.divider,
+          width: 1,
+        ),
+        tableHeadAlign: TextAlign.left,
+        tableCellsPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        tableColumnWidth: const IntrinsicColumnWidth(),
+      ),
+    );
+  }
+}
+
+// ─── Thinking indicator ──────────────────────────────────────
+
+class _ThinkingIndicator extends StatefulWidget {
+  const _ThinkingIndicator();
+
+  @override
+  State<_ThinkingIndicator> createState() => _ThinkingIndicatorState();
+}
+
+class _ThinkingIndicatorState extends State<_ThinkingIndicator> {
+  int _step = 0;
+  final List<String> _steps = [
+    'Réflexion…',
+    'Analyse du problème…',
+    'Recherche de théorèmes…',
+    'Construction de la solution…',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _cycleSteps();
+  }
+
+  void _cycleSteps() async {
+    while (mounted) {
+      await Future.delayed(const Duration(milliseconds: 1600));
+      if (!mounted) return;
+      setState(() => _step = (_step + 1) % _steps.length);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14, right: 40),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor:
+                      AlwaysStoppedAnimation(AppColors.primary.withOpacity(0.7)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 350),
+                transitionBuilder: (child, anim) =>
+                    FadeTransition(opacity: anim, child: child),
+                child: Text(
+                  _steps[_step],
+                  key: ValueKey(_step),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Input bar ───────────────────────────────────────────────
+
+class _GrokInputBar extends StatefulWidget {
+  final TextEditingController controller;
+  final bool isLoading;
+  final VoidCallback onSend;
+  final VoidCallback onPickFile;
+  final Future<void> Function({bool camera}) onPickImage;
+  final VoidCallback onFocus;
+  final bool hasAttachments;
+  final ValueChanged<File> onAttachRecorded;
+  final VoidCallback onStop;
+
+  const _GrokInputBar({
+    required this.controller,
+    required this.isLoading,
+    required this.onSend,
+    required this.onPickFile,
+    required this.onPickImage,
+    required this.onFocus,
+    required this.hasAttachments,
+    required this.onAttachRecorded,
+    required this.onStop,
+  });
+
+  @override
+  State<_GrokInputBar> createState() => _GrokInputBarState();
+}
+
+class _GrokInputBarState extends State<_GrokInputBar> {
+  final FocusNode _focusNode = FocusNode();
+  final AudioRecorder _recorder = AudioRecorder();
+  bool _recording = false;
+  bool _expanded = false;
+  bool _hasText = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _hasText = widget.controller.text.trim().isNotEmpty;
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    _recorder.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggleRecording() async {
+    if (_recording) {
+      final path = await _recorder.stop();
+      if (!mounted) return;
+      setState(() => _recording = false);
+      if (path != null && path.isNotEmpty) {
+        widget.onAttachRecorded(File(path));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enregistrement ajouté aux pièces jointes.')));
+      }
+      return;
+    }
+    try {
+      if (!await _recorder.hasPermission()) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Autorise le microphone pour enregistrer un audio.')));
+        return;
+      }
+      final directory = await getTemporaryDirectory();
+      final path = '${directory.path}/exalab_audio_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 128000, sampleRate: 44100), path: path);
+      if (mounted) setState(() => _recording = true);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Enregistrement impossible : $error')));
+    }
+  }
+
+  Future<void> _showAttachments() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Ajouter à votre message', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Ouvrir la caméra'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: true); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Ouvrir la galerie'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: false); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.attach_file_rounded),
+              title: const Text('Sélectionner un fichier'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickFile(); },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final desktop = MediaQuery.sizeOf(context).width >= 1024;
+    final canSend = _hasText || widget.hasAttachments;
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        desktop ? 16 : 10, 8, desktop ? 16 : 10,
+        MediaQuery.of(context).padding.bottom + (desktop ? 14 : 8),
+      ),
+      decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: double.infinity),
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(8, 10, 8, 7),
+              decoration: BoxDecoration(
+                color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF292B30) : const Color(0xFFF3F4F6),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: widget.controller,
+                    focusNode: _focusNode,
+                    minLines: 1,
+                    maxLines: _expanded ? 12 : 5,
+                    textCapitalization: TextCapitalization.sentences,
+                    keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.newline,
+                    style: TextStyle(fontSize: 16, height: 1.42, color: Theme.of(context).colorScheme.onSurface),
+                    decoration: const InputDecoration(
+                      hintText: 'Posez une question',
+                      hintStyle: TextStyle(color: Color(0xFF929292), fontSize: 16),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      errorBorder: InputBorder.none,
+                      focusedErrorBorder: InputBorder.none,
+                      isCollapsed: true,
+                      contentPadding: EdgeInsets.fromLTRB(12, 4, 12, 10),
+                    ),
+                    onTap: () {
+                      setState(() => _expanded = true);
+                      widget.onFocus();
+                    },
+                    onChanged: (value) => setState(() => _hasText = value.trim().isNotEmpty),
+                  ),
+                  const SizedBox(height: 7),
+                  Row(
+                    children: [
+                      _ComposerButton(icon: Icons.add_rounded, tooltip: 'Ajouter', onTap: _showAttachments),
+                      const SizedBox(width: 8),
+                      if (_expanded)
+                        _ComposerButton(
+                          icon: Icons.unfold_less_rounded,
+                          tooltip: 'Réduire le champ',
+                          onTap: () {
+                            _focusNode.unfocus();
+                            setState(() => _expanded = false);
+                          },
+                        ),
+                      const Spacer(),
+                      if (widget.isLoading)
+                        _ComposerButton(icon: Icons.stop_rounded, tooltip: 'Arrêter la génération', active: true, onTap: widget.onStop),
+                      if (widget.isLoading)
+                        const Padding(
+                          padding: EdgeInsets.only(right: 10),
+                          child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                        ),
+                      _ComposerButton(
+                        icon: _recording ? Icons.stop_rounded : Icons.mic_none_rounded,
+                        tooltip: _recording ? 'Arrêter l’enregistrement' : 'Enregistrer un audio',
+                        active: _recording,
+                        onTap: _toggleRecording,
+                      ),
+                      const SizedBox(width: 8),
+                      if (!widget.isLoading) GestureDetector(
+                        onTap: !canSend ? null : () {
+                          widget.onSend();
+                          setState(() { _hasText = false; _expanded = false; });
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 11),
+                          decoration: BoxDecoration(
+                            color: canSend && !widget.isLoading ? Colors.black : const Color(0xFFE5E5E5),
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.arrow_upward_rounded, size: 18, color: canSend && !widget.isLoading ? Colors.white : const Color(0xFF888888)),
+                            const SizedBox(width: 6),
+                            Text('Envoyer', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _hasText && !widget.isLoading ? Colors.white : const Color(0xFF888888))),
+                          ]),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ComposerButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final bool active;
+  const _ComposerButton({required this.icon, required this.tooltip, required this.onTap, this.active = false});
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: Material(
+      color: active ? const Color(0xFFFFE5E5) : const Color(0xFFEFEFEF),
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 22, color: active ? const Color(0xFFD93025) : const Color(0xFF333333))),
+      ),
+    ),
+  );
+}
+);
+  }
+  return value;
+}
+
+class _MessageContent extends StatelessWidget {
+  final ChatMessage message;
+  final bool isUser;
+
+  const _MessageContent({required this.message, required this.isUser});
+
+  Future<void> _onTapLink(String text, String? href, String title) async {
+    if (href == null) return;
+    final uri = Uri.tryParse(href);
+    if (uri != null && await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textColor = isUser ? Colors.white : AppColors.textPrimary;
+    final linkColor = isUser ? Colors.white : AppColors.primary;
+
+    return MarkdownBody(
+      data: _normalizeMathDelimiters(message.content),
+      selectable: true,
+      onTapLink: _onTapLink,
+      builders: {
+        'latex': LatexElementBuilder(
+          textStyle: TextStyle(
+            color: textColor,
+            fontWeight: FontWeight.w500,
+            fontSize: 15.5,
+          ),
+        ),
+      },
+      extensionSet: md.ExtensionSet(
+        [
+          ...md.ExtensionSet.gitHubFlavored.blockSyntaxes,
+          LatexBlockSyntax(),
+          const md.TableSyntax(),
+        ],
+        [
+          md.EmojiSyntax(),
+          ...md.ExtensionSet.gitHubFlavored.inlineSyntaxes,
+          LatexInlineSyntax(),
+        ],
+      ),
+      styleSheet: MarkdownStyleSheet(
+        p: TextStyle(
+          color: textColor,
+          fontSize: 15.5,
+          height: 1.55,
+        ),
+        strong: TextStyle(
+          color: textColor,
+          fontWeight: FontWeight.w700,
+          fontSize: 15.5,
+        ),
+        em: TextStyle(
+          color: textColor,
+          fontStyle: FontStyle.italic,
+          fontSize: 15.5,
+        ),
+        listBullet: TextStyle(
+          color: textColor,
+          fontSize: 15.5,
+        ),
+        a: TextStyle(
+          color: linkColor,
+          decoration: TextDecoration.underline,
+          fontWeight: FontWeight.w500,
+        ),
+        code: TextStyle(
+          backgroundColor: isUser ? Colors.white24 : const Color(0xFFF0F0F0),
+          color: isUser ? Colors.white : AppColors.primary,
+          fontSize: 13.5,
+        ),
+        codeblockDecoration: BoxDecoration(
+          color: isUser ? Colors.white10 : const Color(0xFFF5F5F5),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        blockquote: TextStyle(
+          color: isUser ? Colors.white70 : AppColors.textSecondary,
+          fontSize: 14.5,
+        ),
+        blockquoteDecoration: const BoxDecoration(),
+        h1: TextStyle(
+          color: textColor,
+          fontSize: 19,
+          fontWeight: FontWeight.w700,
+        ),
+        h2: TextStyle(
+          color: textColor,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+        ),
+        h3: TextStyle(
+          color: textColor,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
+        // Tables
+        tableHead: TextStyle(
+          color: textColor,
+          fontWeight: FontWeight.w700,
+          fontSize: 14.5,
+        ),
+        tableBody: TextStyle(
+          color: textColor,
+          fontSize: 14.5,
+        ),
+        tableBorder: TableBorder.all(
+          color: isUser ? Colors.white38 : AppColors.divider,
+          width: 1,
+        ),
+        tableHeadAlign: TextAlign.left,
+        tableCellsPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        tableColumnWidth: const IntrinsicColumnWidth(),
+      ),
+    );
+  }
+}
+
+// ─── Thinking indicator ──────────────────────────────────────
+
+class _ThinkingIndicator extends StatefulWidget {
+  const _ThinkingIndicator();
+
+  @override
+  State<_ThinkingIndicator> createState() => _ThinkingIndicatorState();
+}
+
+class _ThinkingIndicatorState extends State<_ThinkingIndicator> {
+  int _step = 0;
+  final List<String> _steps = [
+    'Réflexion…',
+    'Analyse du problème…',
+    'Recherche de théorèmes…',
+    'Construction de la solution…',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _cycleSteps();
+  }
+
+  void _cycleSteps() async {
+    while (mounted) {
+      await Future.delayed(const Duration(milliseconds: 1600));
+      if (!mounted) return;
+      setState(() => _step = (_step + 1) % _steps.length);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14, right: 40),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor:
+                      AlwaysStoppedAnimation(AppColors.primary.withOpacity(0.7)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 350),
+                transitionBuilder: (child, anim) =>
+                    FadeTransition(opacity: anim, child: child),
+                child: Text(
+                  _steps[_step],
+                  key: ValueKey(_step),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Input bar ───────────────────────────────────────────────
+
+class _GrokInputBar extends StatefulWidget {
+  final TextEditingController controller;
+  final bool isLoading;
+  final VoidCallback onSend;
+  final VoidCallback onPickFile;
+  final Future<void> Function({bool camera}) onPickImage;
+  final VoidCallback onFocus;
+  final bool hasAttachments;
+  final ValueChanged<File> onAttachRecorded;
+  final VoidCallback onStop;
+
+  const _GrokInputBar({
+    required this.controller,
+    required this.isLoading,
+    required this.onSend,
+    required this.onPickFile,
+    required this.onPickImage,
+    required this.onFocus,
+    required this.hasAttachments,
+    required this.onAttachRecorded,
+    required this.onStop,
+  });
+
+  @override
+  State<_GrokInputBar> createState() => _GrokInputBarState();
+}
+
+class _GrokInputBarState extends State<_GrokInputBar> {
+  final FocusNode _focusNode = FocusNode();
+  final AudioRecorder _recorder = AudioRecorder();
+  bool _recording = false;
+  bool _expanded = false;
+  bool _hasText = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _hasText = widget.controller.text.trim().isNotEmpty;
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    _recorder.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggleRecording() async {
+    if (_recording) {
+      final path = await _recorder.stop();
+      if (!mounted) return;
+      setState(() => _recording = false);
+      if (path != null && path.isNotEmpty) {
+        widget.onAttachRecorded(File(path));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enregistrement ajouté aux pièces jointes.')));
+      }
+      return;
+    }
+    try {
+      if (!await _recorder.hasPermission()) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Autorise le microphone pour enregistrer un audio.')));
+        return;
+      }
+      final directory = await getTemporaryDirectory();
+      final path = '${directory.path}/exalab_audio_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 128000, sampleRate: 44100), path: path);
+      if (mounted) setState(() => _recording = true);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Enregistrement impossible : $error')));
+    }
+  }
+
+  Future<void> _showAttachments() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Ajouter à votre message', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Ouvrir la caméra'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: true); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Ouvrir la galerie'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: false); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.attach_file_rounded),
+              title: const Text('Sélectionner un fichier'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickFile(); },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final desktop = MediaQuery.sizeOf(context).width >= 1024;
+    final canSend = _hasText || widget.hasAttachments;
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        desktop ? 16 : 10, 8, desktop ? 16 : 10,
+        MediaQuery.of(context).padding.bottom + (desktop ? 14 : 8),
+      ),
+      decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: double.infinity),
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(8, 10, 8, 7),
+              decoration: BoxDecoration(
+                color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF292B30) : const Color(0xFFF3F4F6),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: widget.controller,
+                    focusNode: _focusNode,
+                    minLines: 1,
+                    maxLines: _expanded ? 12 : 5,
+                    textCapitalization: TextCapitalization.sentences,
+                    keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.newline,
+                    style: TextStyle(fontSize: 16, height: 1.42, color: Theme.of(context).colorScheme.onSurface),
+                    decoration: const InputDecoration(
+                      hintText: 'Posez une question',
+                      hintStyle: TextStyle(color: Color(0xFF929292), fontSize: 16),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      errorBorder: InputBorder.none,
+                      focusedErrorBorder: InputBorder.none,
+                      isCollapsed: true,
+                      contentPadding: EdgeInsets.fromLTRB(12, 4, 12, 10),
+                    ),
+                    onTap: () {
+                      setState(() => _expanded = true);
+                      widget.onFocus();
+                    },
+                    onChanged: (value) => setState(() => _hasText = value.trim().isNotEmpty),
+                  ),
+                  const SizedBox(height: 7),
+                  Row(
+                    children: [
+                      _ComposerButton(icon: Icons.add_rounded, tooltip: 'Ajouter', onTap: _showAttachments),
+                      const SizedBox(width: 8),
+                      if (_expanded)
+                        _ComposerButton(
+                          icon: Icons.unfold_less_rounded,
+                          tooltip: 'Réduire le champ',
+                          onTap: () {
+                            _focusNode.unfocus();
+                            setState(() => _expanded = false);
+                          },
+                        ),
+                      const Spacer(),
+                      if (widget.isLoading)
+                        _ComposerButton(icon: Icons.stop_rounded, tooltip: 'Arrêter la génération', active: true, onTap: widget.onStop),
+                      if (widget.isLoading)
+                        const Padding(
+                          padding: EdgeInsets.only(right: 10),
+                          child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                        ),
+                      _ComposerButton(
+                        icon: _recording ? Icons.stop_rounded : Icons.mic_none_rounded,
+                        tooltip: _recording ? 'Arrêter l’enregistrement' : 'Enregistrer un audio',
+                        active: _recording,
+                        onTap: _toggleRecording,
+                      ),
+                      const SizedBox(width: 8),
+                      if (!widget.isLoading) GestureDetector(
+                        onTap: !canSend ? null : () {
+                          widget.onSend();
+                          setState(() { _hasText = false; _expanded = false; });
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 11),
+                          decoration: BoxDecoration(
+                            color: canSend && !widget.isLoading ? Colors.black : const Color(0xFFE5E5E5),
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.arrow_upward_rounded, size: 18, color: canSend && !widget.isLoading ? Colors.white : const Color(0xFF888888)),
+                            const SizedBox(width: 6),
+                            Text('Envoyer', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _hasText && !widget.isLoading ? Colors.white : const Color(0xFF888888))),
+                          ]),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ComposerButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final bool active;
+  const _ComposerButton({required this.icon, required this.tooltip, required this.onTap, this.active = false});
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: Material(
+      color: active ? const Color(0xFFFFE5E5) : const Color(0xFFEFEFEF),
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 22, color: active ? const Color(0xFFD93025) : const Color(0xFF333333))),
+      ),
+    ),
+  );
+}
+).allMatches(value).length;
+  if (delimiterCount.isOdd) {
+    final index = value.lastIndexOf(r'$');
+    if (index >= 0) value = value.replaceRange(index, index + 1, r'\\$');
+  }
+  return value;
+}
+
+class _MessageContent extends StatelessWidget {
+  final ChatMessage message;
+  final bool isUser;
+
+  const _MessageContent({required this.message, required this.isUser});
+
+  Future<void> _onTapLink(String text, String? href, String title) async {
+    if (href == null) return;
+    final uri = Uri.tryParse(href);
+    if (uri != null && await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textColor = isUser ? Colors.white : AppColors.textPrimary;
+    final linkColor = isUser ? Colors.white : AppColors.primary;
+
+    return MarkdownBody(
+      data: _normalizeMathDelimiters(message.content),
+      selectable: true,
+      onTapLink: _onTapLink,
+      builders: {
+        'latex': LatexElementBuilder(
+          textStyle: TextStyle(
+            color: textColor,
+            fontWeight: FontWeight.w500,
+            fontSize: 15.5,
+          ),
+        ),
+      },
+      extensionSet: md.ExtensionSet(
+        [
+          ...md.ExtensionSet.gitHubFlavored.blockSyntaxes,
+          LatexBlockSyntax(),
+          const md.TableSyntax(),
+        ],
+        [
+          md.EmojiSyntax(),
+          ...md.ExtensionSet.gitHubFlavored.inlineSyntaxes,
+          LatexInlineSyntax(),
+        ],
+      ),
+      styleSheet: MarkdownStyleSheet(
+        p: TextStyle(
+          color: textColor,
+          fontSize: 15.5,
+          height: 1.55,
+        ),
+        strong: TextStyle(
+          color: textColor,
+          fontWeight: FontWeight.w700,
+          fontSize: 15.5,
+        ),
+        em: TextStyle(
+          color: textColor,
+          fontStyle: FontStyle.italic,
+          fontSize: 15.5,
+        ),
+        listBullet: TextStyle(
+          color: textColor,
+          fontSize: 15.5,
+        ),
+        a: TextStyle(
+          color: linkColor,
+          decoration: TextDecoration.underline,
+          fontWeight: FontWeight.w500,
+        ),
+        code: TextStyle(
+          backgroundColor: isUser ? Colors.white24 : const Color(0xFFF0F0F0),
+          color: isUser ? Colors.white : AppColors.primary,
+          fontSize: 13.5,
+        ),
+        codeblockDecoration: BoxDecoration(
+          color: isUser ? Colors.white10 : const Color(0xFFF5F5F5),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        blockquote: TextStyle(
+          color: isUser ? Colors.white70 : AppColors.textSecondary,
+          fontSize: 14.5,
+        ),
+        blockquoteDecoration: const BoxDecoration(),
+        h1: TextStyle(
+          color: textColor,
+          fontSize: 19,
+          fontWeight: FontWeight.w700,
+        ),
+        h2: TextStyle(
+          color: textColor,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+        ),
+        h3: TextStyle(
+          color: textColor,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
+        // Tables
+        tableHead: TextStyle(
+          color: textColor,
+          fontWeight: FontWeight.w700,
+          fontSize: 14.5,
+        ),
+        tableBody: TextStyle(
+          color: textColor,
+          fontSize: 14.5,
+        ),
+        tableBorder: TableBorder.all(
+          color: isUser ? Colors.white38 : AppColors.divider,
+          width: 1,
+        ),
+        tableHeadAlign: TextAlign.left,
+        tableCellsPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        tableColumnWidth: const IntrinsicColumnWidth(),
+      ),
+    );
+  }
+}
+
+// ─── Thinking indicator ──────────────────────────────────────
+
+class _ThinkingIndicator extends StatefulWidget {
+  const _ThinkingIndicator();
+
+  @override
+  State<_ThinkingIndicator> createState() => _ThinkingIndicatorState();
+}
+
+class _ThinkingIndicatorState extends State<_ThinkingIndicator> {
+  int _step = 0;
+  final List<String> _steps = [
+    'Réflexion…',
+    'Analyse du problème…',
+    'Recherche de théorèmes…',
+    'Construction de la solution…',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _cycleSteps();
+  }
+
+  void _cycleSteps() async {
+    while (mounted) {
+      await Future.delayed(const Duration(milliseconds: 1600));
+      if (!mounted) return;
+      setState(() => _step = (_step + 1) % _steps.length);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14, right: 40),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor:
+                      AlwaysStoppedAnimation(AppColors.primary.withOpacity(0.7)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 350),
+                transitionBuilder: (child, anim) =>
+                    FadeTransition(opacity: anim, child: child),
+                child: Text(
+                  _steps[_step],
+                  key: ValueKey(_step),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Input bar ───────────────────────────────────────────────
+
+class _GrokInputBar extends StatefulWidget {
+  final TextEditingController controller;
+  final bool isLoading;
+  final VoidCallback onSend;
+  final VoidCallback onPickFile;
+  final Future<void> Function({bool camera}) onPickImage;
+  final VoidCallback onFocus;
+  final bool hasAttachments;
+  final ValueChanged<File> onAttachRecorded;
+  final VoidCallback onStop;
+
+  const _GrokInputBar({
+    required this.controller,
+    required this.isLoading,
+    required this.onSend,
+    required this.onPickFile,
+    required this.onPickImage,
+    required this.onFocus,
+    required this.hasAttachments,
+    required this.onAttachRecorded,
+    required this.onStop,
+  });
+
+  @override
+  State<_GrokInputBar> createState() => _GrokInputBarState();
+}
+
+class _GrokInputBarState extends State<_GrokInputBar> {
+  final FocusNode _focusNode = FocusNode();
+  final AudioRecorder _recorder = AudioRecorder();
+  bool _recording = false;
+  bool _expanded = false;
+  bool _hasText = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _hasText = widget.controller.text.trim().isNotEmpty;
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    _recorder.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggleRecording() async {
+    if (_recording) {
+      final path = await _recorder.stop();
+      if (!mounted) return;
+      setState(() => _recording = false);
+      if (path != null && path.isNotEmpty) {
+        widget.onAttachRecorded(File(path));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enregistrement ajouté aux pièces jointes.')));
+      }
+      return;
+    }
+    try {
+      if (!await _recorder.hasPermission()) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Autorise le microphone pour enregistrer un audio.')));
+        return;
+      }
+      final directory = await getTemporaryDirectory();
+      final path = '${directory.path}/exalab_audio_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 128000, sampleRate: 44100), path: path);
+      if (mounted) setState(() => _recording = true);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Enregistrement impossible : $error')));
+    }
+  }
+
+  Future<void> _showAttachments() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Ajouter à votre message', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Ouvrir la caméra'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: true); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Ouvrir la galerie'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: false); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.attach_file_rounded),
+              title: const Text('Sélectionner un fichier'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickFile(); },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final desktop = MediaQuery.sizeOf(context).width >= 1024;
+    final canSend = _hasText || widget.hasAttachments;
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        desktop ? 16 : 10, 8, desktop ? 16 : 10,
+        MediaQuery.of(context).padding.bottom + (desktop ? 14 : 8),
+      ),
+      decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: double.infinity),
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(8, 10, 8, 7),
+              decoration: BoxDecoration(
+                color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF292B30) : const Color(0xFFF3F4F6),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: widget.controller,
+                    focusNode: _focusNode,
+                    minLines: 1,
+                    maxLines: _expanded ? 12 : 5,
+                    textCapitalization: TextCapitalization.sentences,
+                    keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.newline,
+                    style: TextStyle(fontSize: 16, height: 1.42, color: Theme.of(context).colorScheme.onSurface),
+                    decoration: const InputDecoration(
+                      hintText: 'Posez une question',
+                      hintStyle: TextStyle(color: Color(0xFF929292), fontSize: 16),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      errorBorder: InputBorder.none,
+                      focusedErrorBorder: InputBorder.none,
+                      isCollapsed: true,
+                      contentPadding: EdgeInsets.fromLTRB(12, 4, 12, 10),
+                    ),
+                    onTap: () {
+                      setState(() => _expanded = true);
+                      widget.onFocus();
+                    },
+                    onChanged: (value) => setState(() => _hasText = value.trim().isNotEmpty),
+                  ),
+                  const SizedBox(height: 7),
+                  Row(
+                    children: [
+                      _ComposerButton(icon: Icons.add_rounded, tooltip: 'Ajouter', onTap: _showAttachments),
+                      const SizedBox(width: 8),
+                      if (_expanded)
+                        _ComposerButton(
+                          icon: Icons.unfold_less_rounded,
+                          tooltip: 'Réduire le champ',
+                          onTap: () {
+                            _focusNode.unfocus();
+                            setState(() => _expanded = false);
+                          },
+                        ),
+                      const Spacer(),
+                      if (widget.isLoading)
+                        _ComposerButton(icon: Icons.stop_rounded, tooltip: 'Arrêter la génération', active: true, onTap: widget.onStop),
+                      if (widget.isLoading)
+                        const Padding(
+                          padding: EdgeInsets.only(right: 10),
+                          child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                        ),
+                      _ComposerButton(
+                        icon: _recording ? Icons.stop_rounded : Icons.mic_none_rounded,
+                        tooltip: _recording ? 'Arrêter l’enregistrement' : 'Enregistrer un audio',
+                        active: _recording,
+                        onTap: _toggleRecording,
+                      ),
+                      const SizedBox(width: 8),
+                      if (!widget.isLoading) GestureDetector(
+                        onTap: !canSend ? null : () {
+                          widget.onSend();
+                          setState(() { _hasText = false; _expanded = false; });
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 11),
+                          decoration: BoxDecoration(
+                            color: canSend && !widget.isLoading ? Colors.black : const Color(0xFFE5E5E5),
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.arrow_upward_rounded, size: 18, color: canSend && !widget.isLoading ? Colors.white : const Color(0xFF888888)),
+                            const SizedBox(width: 6),
+                            Text('Envoyer', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _hasText && !widget.isLoading ? Colors.white : const Color(0xFF888888))),
+                          ]),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ComposerButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final bool active;
+  const _ComposerButton({required this.icon, required this.tooltip, required this.onTap, this.active = false});
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: Material(
+      color: active ? const Color(0xFFFFE5E5) : const Color(0xFFEFEFEF),
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 22, color: active ? const Color(0xFFD93025) : const Color(0xFF333333))),
+      ),
+    ),
+  );
+}
+)
+      .replaceAll(r'\\)', r'$')
+      .replaceAll(r'\\[', r'$$')
+      .replaceAll(r'\\]', r'$$');
+}
+
+class _MessageContent extends StatelessWidget {
+  final ChatMessage message;
+  final bool isUser;
+
+  const _MessageContent({required this.message, required this.isUser});
+
+  Future<void> _onTapLink(String text, String? href, String title) async {
+    if (href == null) return;
+    final uri = Uri.tryParse(href);
+    if (uri != null && await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textColor = isUser ? Colors.white : AppColors.textPrimary;
+    final linkColor = isUser ? Colors.white : AppColors.primary;
+
+    return MarkdownBody(
+      data: _normalizeMathDelimiters(message.content),
+      selectable: true,
+      onTapLink: _onTapLink,
+      builders: {
+        'latex': LatexElementBuilder(
+          textStyle: TextStyle(
+            color: textColor,
+            fontWeight: FontWeight.w500,
+            fontSize: 15.5,
+          ),
+        ),
+      },
+      extensionSet: md.ExtensionSet(
+        [
+          ...md.ExtensionSet.gitHubFlavored.blockSyntaxes,
+          LatexBlockSyntax(),
+          const md.TableSyntax(),
+        ],
+        [
+          md.EmojiSyntax(),
+          ...md.ExtensionSet.gitHubFlavored.inlineSyntaxes,
+          LatexInlineSyntax(),
+        ],
+      ),
+      styleSheet: MarkdownStyleSheet(
+        p: TextStyle(
+          color: textColor,
+          fontSize: 15.5,
+          height: 1.55,
+        ),
+        strong: TextStyle(
+          color: textColor,
+          fontWeight: FontWeight.w700,
+          fontSize: 15.5,
+        ),
+        em: TextStyle(
+          color: textColor,
+          fontStyle: FontStyle.italic,
+          fontSize: 15.5,
+        ),
+        listBullet: TextStyle(
+          color: textColor,
+          fontSize: 15.5,
+        ),
+        a: TextStyle(
+          color: linkColor,
+          decoration: TextDecoration.underline,
+          fontWeight: FontWeight.w500,
+        ),
+        code: TextStyle(
+          backgroundColor: isUser ? Colors.white24 : const Color(0xFFF0F0F0),
+          color: isUser ? Colors.white : AppColors.primary,
+          fontSize: 13.5,
+        ),
+        codeblockDecoration: BoxDecoration(
+          color: isUser ? Colors.white10 : const Color(0xFFF5F5F5),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        blockquote: TextStyle(
+          color: isUser ? Colors.white70 : AppColors.textSecondary,
+          fontSize: 14.5,
+        ),
+        blockquoteDecoration: const BoxDecoration(),
+        h1: TextStyle(
+          color: textColor,
+          fontSize: 19,
+          fontWeight: FontWeight.w700,
+        ),
+        h2: TextStyle(
+          color: textColor,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+        ),
+        h3: TextStyle(
+          color: textColor,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
+        // Tables
+        tableHead: TextStyle(
+          color: textColor,
+          fontWeight: FontWeight.w700,
+          fontSize: 14.5,
+        ),
+        tableBody: TextStyle(
+          color: textColor,
+          fontSize: 14.5,
+        ),
+        tableBorder: TableBorder.all(
+          color: isUser ? Colors.white38 : AppColors.divider,
+          width: 1,
+        ),
+        tableHeadAlign: TextAlign.left,
+        tableCellsPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        tableColumnWidth: const IntrinsicColumnWidth(),
+      ),
+    );
+  }
+}
+
+// ─── Thinking indicator ──────────────────────────────────────
+
+class _ThinkingIndicator extends StatefulWidget {
+  const _ThinkingIndicator();
+
+  @override
+  State<_ThinkingIndicator> createState() => _ThinkingIndicatorState();
+}
+
+class _ThinkingIndicatorState extends State<_ThinkingIndicator> {
+  int _step = 0;
+  final List<String> _steps = [
+    'Réflexion…',
+    'Analyse du problème…',
+    'Recherche de théorèmes…',
+    'Construction de la solution…',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _cycleSteps();
+  }
+
+  void _cycleSteps() async {
+    while (mounted) {
+      await Future.delayed(const Duration(milliseconds: 1600));
+      if (!mounted) return;
+      setState(() => _step = (_step + 1) % _steps.length);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14, right: 40),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor:
+                      AlwaysStoppedAnimation(AppColors.primary.withOpacity(0.7)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 350),
+                transitionBuilder: (child, anim) =>
+                    FadeTransition(opacity: anim, child: child),
+                child: Text(
+                  _steps[_step],
+                  key: ValueKey(_step),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Input bar ───────────────────────────────────────────────
+
+class _GrokInputBar extends StatefulWidget {
+  final TextEditingController controller;
+  final bool isLoading;
+  final VoidCallback onSend;
+  final VoidCallback onPickFile;
+  final Future<void> Function({bool camera}) onPickImage;
+  final VoidCallback onFocus;
+  final bool hasAttachments;
+  final ValueChanged<File> onAttachRecorded;
+  final VoidCallback onStop;
+
+  const _GrokInputBar({
+    required this.controller,
+    required this.isLoading,
+    required this.onSend,
+    required this.onPickFile,
+    required this.onPickImage,
+    required this.onFocus,
+    required this.hasAttachments,
+    required this.onAttachRecorded,
+    required this.onStop,
+  });
+
+  @override
+  State<_GrokInputBar> createState() => _GrokInputBarState();
+}
+
+class _GrokInputBarState extends State<_GrokInputBar> {
+  final FocusNode _focusNode = FocusNode();
+  final AudioRecorder _recorder = AudioRecorder();
+  bool _recording = false;
+  bool _expanded = false;
+  bool _hasText = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _hasText = widget.controller.text.trim().isNotEmpty;
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    _recorder.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggleRecording() async {
+    if (_recording) {
+      final path = await _recorder.stop();
+      if (!mounted) return;
+      setState(() => _recording = false);
+      if (path != null && path.isNotEmpty) {
+        widget.onAttachRecorded(File(path));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enregistrement ajouté aux pièces jointes.')));
+      }
+      return;
+    }
+    try {
+      if (!await _recorder.hasPermission()) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Autorise le microphone pour enregistrer un audio.')));
+        return;
+      }
+      final directory = await getTemporaryDirectory();
+      final path = '${directory.path}/exalab_audio_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 128000, sampleRate: 44100), path: path);
+      if (mounted) setState(() => _recording = true);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Enregistrement impossible : $error')));
+    }
+  }
+
+  Future<void> _showAttachments() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Ajouter à votre message', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Ouvrir la caméra'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: true); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Ouvrir la galerie'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: false); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.attach_file_rounded),
+              title: const Text('Sélectionner un fichier'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickFile(); },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final desktop = MediaQuery.sizeOf(context).width >= 1024;
+    final canSend = _hasText || widget.hasAttachments;
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        desktop ? 16 : 10, 8, desktop ? 16 : 10,
+        MediaQuery.of(context).padding.bottom + (desktop ? 14 : 8),
+      ),
+      decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: double.infinity),
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(8, 10, 8, 7),
+              decoration: BoxDecoration(
+                color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF292B30) : const Color(0xFFF3F4F6),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: widget.controller,
+                    focusNode: _focusNode,
+                    minLines: 1,
+                    maxLines: _expanded ? 12 : 5,
+                    textCapitalization: TextCapitalization.sentences,
+                    keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.newline,
+                    style: TextStyle(fontSize: 16, height: 1.42, color: Theme.of(context).colorScheme.onSurface),
+                    decoration: const InputDecoration(
+                      hintText: 'Posez une question',
+                      hintStyle: TextStyle(color: Color(0xFF929292), fontSize: 16),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      errorBorder: InputBorder.none,
+                      focusedErrorBorder: InputBorder.none,
+                      isCollapsed: true,
+                      contentPadding: EdgeInsets.fromLTRB(12, 4, 12, 10),
+                    ),
+                    onTap: () {
+                      setState(() => _expanded = true);
+                      widget.onFocus();
+                    },
+                    onChanged: (value) => setState(() => _hasText = value.trim().isNotEmpty),
+                  ),
+                  const SizedBox(height: 7),
+                  Row(
+                    children: [
+                      _ComposerButton(icon: Icons.add_rounded, tooltip: 'Ajouter', onTap: _showAttachments),
+                      const SizedBox(width: 8),
+                      if (_expanded)
+                        _ComposerButton(
+                          icon: Icons.unfold_less_rounded,
+                          tooltip: 'Réduire le champ',
+                          onTap: () {
+                            _focusNode.unfocus();
+                            setState(() => _expanded = false);
+                          },
+                        ),
+                      const Spacer(),
+                      if (widget.isLoading)
+                        _ComposerButton(icon: Icons.stop_rounded, tooltip: 'Arrêter la génération', active: true, onTap: widget.onStop),
+                      if (widget.isLoading)
+                        const Padding(
+                          padding: EdgeInsets.only(right: 10),
+                          child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                        ),
+                      _ComposerButton(
+                        icon: _recording ? Icons.stop_rounded : Icons.mic_none_rounded,
+                        tooltip: _recording ? 'Arrêter l’enregistrement' : 'Enregistrer un audio',
+                        active: _recording,
+                        onTap: _toggleRecording,
+                      ),
+                      const SizedBox(width: 8),
+                      if (!widget.isLoading) GestureDetector(
+                        onTap: !canSend ? null : () {
+                          widget.onSend();
+                          setState(() { _hasText = false; _expanded = false; });
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 11),
+                          decoration: BoxDecoration(
+                            color: canSend && !widget.isLoading ? Colors.black : const Color(0xFFE5E5E5),
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.arrow_upward_rounded, size: 18, color: canSend && !widget.isLoading ? Colors.white : const Color(0xFF888888)),
+                            const SizedBox(width: 6),
+                            Text('Envoyer', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _hasText && !widget.isLoading ? Colors.white : const Color(0xFF888888))),
+                          ]),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ComposerButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final bool active;
+  const _ComposerButton({required this.icon, required this.tooltip, required this.onTap, this.active = false});
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: Material(
+      color: active ? const Color(0xFFFFE5E5) : const Color(0xFFEFEFEF),
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 22, color: active ? const Color(0xFFD93025) : const Color(0xFF333333))),
+      ),
+    ),
+  );
+}
+).allMatches(value).length;
+  if (delimiterCount.isOdd) {
+    final index = value.lastIndexOf(r'$');
+    if (index >= 0) value = value.replaceRange(index, index + 1, r'\\$');
+  }
+  return value;
+}
+
+class _MessageContent extends StatelessWidget {
+  final ChatMessage message;
+  final bool isUser;
+
+  const _MessageContent({required this.message, required this.isUser});
+
+  Future<void> _onTapLink(String text, String? href, String title) async {
+    if (href == null) return;
+    final uri = Uri.tryParse(href);
+    if (uri != null && await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textColor = isUser ? Colors.white : AppColors.textPrimary;
+    final linkColor = isUser ? Colors.white : AppColors.primary;
+
+    return MarkdownBody(
+      data: _normalizeMathDelimiters(message.content),
+      selectable: true,
+      onTapLink: _onTapLink,
+      builders: {
+        'latex': LatexElementBuilder(
+          textStyle: TextStyle(
+            color: textColor,
+            fontWeight: FontWeight.w500,
+            fontSize: 15.5,
+          ),
+        ),
+      },
+      extensionSet: md.ExtensionSet(
+        [
+          ...md.ExtensionSet.gitHubFlavored.blockSyntaxes,
+          LatexBlockSyntax(),
+          const md.TableSyntax(),
+        ],
+        [
+          md.EmojiSyntax(),
+          ...md.ExtensionSet.gitHubFlavored.inlineSyntaxes,
+          LatexInlineSyntax(),
+        ],
+      ),
+      styleSheet: MarkdownStyleSheet(
+        p: TextStyle(
+          color: textColor,
+          fontSize: 15.5,
+          height: 1.55,
+        ),
+        strong: TextStyle(
+          color: textColor,
+          fontWeight: FontWeight.w700,
+          fontSize: 15.5,
+        ),
+        em: TextStyle(
+          color: textColor,
+          fontStyle: FontStyle.italic,
+          fontSize: 15.5,
+        ),
+        listBullet: TextStyle(
+          color: textColor,
+          fontSize: 15.5,
+        ),
+        a: TextStyle(
+          color: linkColor,
+          decoration: TextDecoration.underline,
+          fontWeight: FontWeight.w500,
+        ),
+        code: TextStyle(
+          backgroundColor: isUser ? Colors.white24 : const Color(0xFFF0F0F0),
+          color: isUser ? Colors.white : AppColors.primary,
+          fontSize: 13.5,
+        ),
+        codeblockDecoration: BoxDecoration(
+          color: isUser ? Colors.white10 : const Color(0xFFF5F5F5),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        blockquote: TextStyle(
+          color: isUser ? Colors.white70 : AppColors.textSecondary,
+          fontSize: 14.5,
+        ),
+        blockquoteDecoration: const BoxDecoration(),
+        h1: TextStyle(
+          color: textColor,
+          fontSize: 19,
+          fontWeight: FontWeight.w700,
+        ),
+        h2: TextStyle(
+          color: textColor,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+        ),
+        h3: TextStyle(
+          color: textColor,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
+        // Tables
+        tableHead: TextStyle(
+          color: textColor,
+          fontWeight: FontWeight.w700,
+          fontSize: 14.5,
+        ),
+        tableBody: TextStyle(
+          color: textColor,
+          fontSize: 14.5,
+        ),
+        tableBorder: TableBorder.all(
+          color: isUser ? Colors.white38 : AppColors.divider,
+          width: 1,
+        ),
+        tableHeadAlign: TextAlign.left,
+        tableCellsPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        tableColumnWidth: const IntrinsicColumnWidth(),
+      ),
+    );
+  }
+}
+
+// ─── Thinking indicator ──────────────────────────────────────
+
+class _ThinkingIndicator extends StatefulWidget {
+  const _ThinkingIndicator();
+
+  @override
+  State<_ThinkingIndicator> createState() => _ThinkingIndicatorState();
+}
+
+class _ThinkingIndicatorState extends State<_ThinkingIndicator> {
+  int _step = 0;
+  final List<String> _steps = [
+    'Réflexion…',
+    'Analyse du problème…',
+    'Recherche de théorèmes…',
+    'Construction de la solution…',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _cycleSteps();
+  }
+
+  void _cycleSteps() async {
+    while (mounted) {
+      await Future.delayed(const Duration(milliseconds: 1600));
+      if (!mounted) return;
+      setState(() => _step = (_step + 1) % _steps.length);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14, right: 40),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor:
+                      AlwaysStoppedAnimation(AppColors.primary.withOpacity(0.7)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 350),
+                transitionBuilder: (child, anim) =>
+                    FadeTransition(opacity: anim, child: child),
+                child: Text(
+                  _steps[_step],
+                  key: ValueKey(_step),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Input bar ───────────────────────────────────────────────
+
+class _GrokInputBar extends StatefulWidget {
+  final TextEditingController controller;
+  final bool isLoading;
+  final VoidCallback onSend;
+  final VoidCallback onPickFile;
+  final Future<void> Function({bool camera}) onPickImage;
+  final VoidCallback onFocus;
+  final bool hasAttachments;
+  final ValueChanged<File> onAttachRecorded;
+  final VoidCallback onStop;
+
+  const _GrokInputBar({
+    required this.controller,
+    required this.isLoading,
+    required this.onSend,
+    required this.onPickFile,
+    required this.onPickImage,
+    required this.onFocus,
+    required this.hasAttachments,
+    required this.onAttachRecorded,
+    required this.onStop,
+  });
+
+  @override
+  State<_GrokInputBar> createState() => _GrokInputBarState();
+}
+
+class _GrokInputBarState extends State<_GrokInputBar> {
+  final FocusNode _focusNode = FocusNode();
+  final AudioRecorder _recorder = AudioRecorder();
+  bool _recording = false;
+  bool _expanded = false;
+  bool _hasText = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _hasText = widget.controller.text.trim().isNotEmpty;
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    _recorder.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggleRecording() async {
+    if (_recording) {
+      final path = await _recorder.stop();
+      if (!mounted) return;
+      setState(() => _recording = false);
+      if (path != null && path.isNotEmpty) {
+        widget.onAttachRecorded(File(path));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enregistrement ajouté aux pièces jointes.')));
+      }
+      return;
+    }
+    try {
+      if (!await _recorder.hasPermission()) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Autorise le microphone pour enregistrer un audio.')));
+        return;
+      }
+      final directory = await getTemporaryDirectory();
+      final path = '${directory.path}/exalab_audio_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 128000, sampleRate: 44100), path: path);
+      if (mounted) setState(() => _recording = true);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Enregistrement impossible : $error')));
+    }
+  }
+
+  Future<void> _showAttachments() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Ajouter à votre message', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Ouvrir la caméra'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: true); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Ouvrir la galerie'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: false); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.attach_file_rounded),
+              title: const Text('Sélectionner un fichier'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickFile(); },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final desktop = MediaQuery.sizeOf(context).width >= 1024;
+    final canSend = _hasText || widget.hasAttachments;
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        desktop ? 16 : 10, 8, desktop ? 16 : 10,
+        MediaQuery.of(context).padding.bottom + (desktop ? 14 : 8),
+      ),
+      decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: double.infinity),
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(8, 10, 8, 7),
+              decoration: BoxDecoration(
+                color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF292B30) : const Color(0xFFF3F4F6),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: widget.controller,
+                    focusNode: _focusNode,
+                    minLines: 1,
+                    maxLines: _expanded ? 12 : 5,
+                    textCapitalization: TextCapitalization.sentences,
+                    keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.newline,
+                    style: TextStyle(fontSize: 16, height: 1.42, color: Theme.of(context).colorScheme.onSurface),
+                    decoration: const InputDecoration(
+                      hintText: 'Posez une question',
+                      hintStyle: TextStyle(color: Color(0xFF929292), fontSize: 16),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      errorBorder: InputBorder.none,
+                      focusedErrorBorder: InputBorder.none,
+                      isCollapsed: true,
+                      contentPadding: EdgeInsets.fromLTRB(12, 4, 12, 10),
+                    ),
+                    onTap: () {
+                      setState(() => _expanded = true);
+                      widget.onFocus();
+                    },
+                    onChanged: (value) => setState(() => _hasText = value.trim().isNotEmpty),
+                  ),
+                  const SizedBox(height: 7),
+                  Row(
+                    children: [
+                      _ComposerButton(icon: Icons.add_rounded, tooltip: 'Ajouter', onTap: _showAttachments),
+                      const SizedBox(width: 8),
+                      if (_expanded)
+                        _ComposerButton(
+                          icon: Icons.unfold_less_rounded,
+                          tooltip: 'Réduire le champ',
+                          onTap: () {
+                            _focusNode.unfocus();
+                            setState(() => _expanded = false);
+                          },
+                        ),
+                      const Spacer(),
+                      if (widget.isLoading)
+                        _ComposerButton(icon: Icons.stop_rounded, tooltip: 'Arrêter la génération', active: true, onTap: widget.onStop),
+                      if (widget.isLoading)
+                        const Padding(
+                          padding: EdgeInsets.only(right: 10),
+                          child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                        ),
+                      _ComposerButton(
+                        icon: _recording ? Icons.stop_rounded : Icons.mic_none_rounded,
+                        tooltip: _recording ? 'Arrêter l’enregistrement' : 'Enregistrer un audio',
+                        active: _recording,
+                        onTap: _toggleRecording,
+                      ),
+                      const SizedBox(width: 8),
+                      if (!widget.isLoading) GestureDetector(
+                        onTap: !canSend ? null : () {
+                          widget.onSend();
+                          setState(() { _hasText = false; _expanded = false; });
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 11),
+                          decoration: BoxDecoration(
+                            color: canSend && !widget.isLoading ? Colors.black : const Color(0xFFE5E5E5),
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.arrow_upward_rounded, size: 18, color: canSend && !widget.isLoading ? Colors.white : const Color(0xFF888888)),
+                            const SizedBox(width: 6),
+                            Text('Envoyer', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _hasText && !widget.isLoading ? Colors.white : const Color(0xFF888888))),
+                          ]),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ComposerButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final bool active;
+  const _ComposerButton({required this.icon, required this.tooltip, required this.onTap, this.active = false});
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: Material(
+      color: active ? const Color(0xFFFFE5E5) : const Color(0xFFEFEFEF),
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 22, color: active ? const Color(0xFFD93025) : const Color(0xFF333333))),
+      ),
+    ),
+  );
+}
+);
+  }
+  return value;
+}
+
+class _MessageContent extends StatelessWidget {
+  final ChatMessage message;
+  final bool isUser;
+
+  const _MessageContent({required this.message, required this.isUser});
+
+  Future<void> _onTapLink(String text, String? href, String title) async {
+    if (href == null) return;
+    final uri = Uri.tryParse(href);
+    if (uri != null && await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textColor = isUser ? Colors.white : AppColors.textPrimary;
+    final linkColor = isUser ? Colors.white : AppColors.primary;
+
+    return MarkdownBody(
+      data: _normalizeMathDelimiters(message.content),
+      selectable: true,
+      onTapLink: _onTapLink,
+      builders: {
+        'latex': LatexElementBuilder(
+          textStyle: TextStyle(
+            color: textColor,
+            fontWeight: FontWeight.w500,
+            fontSize: 15.5,
+          ),
+        ),
+      },
+      extensionSet: md.ExtensionSet(
+        [
+          ...md.ExtensionSet.gitHubFlavored.blockSyntaxes,
+          LatexBlockSyntax(),
+          const md.TableSyntax(),
+        ],
+        [
+          md.EmojiSyntax(),
+          ...md.ExtensionSet.gitHubFlavored.inlineSyntaxes,
+          LatexInlineSyntax(),
+        ],
+      ),
+      styleSheet: MarkdownStyleSheet(
+        p: TextStyle(
+          color: textColor,
+          fontSize: 15.5,
+          height: 1.55,
+        ),
+        strong: TextStyle(
+          color: textColor,
+          fontWeight: FontWeight.w700,
+          fontSize: 15.5,
+        ),
+        em: TextStyle(
+          color: textColor,
+          fontStyle: FontStyle.italic,
+          fontSize: 15.5,
+        ),
+        listBullet: TextStyle(
+          color: textColor,
+          fontSize: 15.5,
+        ),
+        a: TextStyle(
+          color: linkColor,
+          decoration: TextDecoration.underline,
+          fontWeight: FontWeight.w500,
+        ),
+        code: TextStyle(
+          backgroundColor: isUser ? Colors.white24 : const Color(0xFFF0F0F0),
+          color: isUser ? Colors.white : AppColors.primary,
+          fontSize: 13.5,
+        ),
+        codeblockDecoration: BoxDecoration(
+          color: isUser ? Colors.white10 : const Color(0xFFF5F5F5),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        blockquote: TextStyle(
+          color: isUser ? Colors.white70 : AppColors.textSecondary,
+          fontSize: 14.5,
+        ),
+        blockquoteDecoration: const BoxDecoration(),
+        h1: TextStyle(
+          color: textColor,
+          fontSize: 19,
+          fontWeight: FontWeight.w700,
+        ),
+        h2: TextStyle(
+          color: textColor,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+        ),
+        h3: TextStyle(
+          color: textColor,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
+        // Tables
+        tableHead: TextStyle(
+          color: textColor,
+          fontWeight: FontWeight.w700,
+          fontSize: 14.5,
+        ),
+        tableBody: TextStyle(
+          color: textColor,
+          fontSize: 14.5,
+        ),
+        tableBorder: TableBorder.all(
+          color: isUser ? Colors.white38 : AppColors.divider,
+          width: 1,
+        ),
+        tableHeadAlign: TextAlign.left,
+        tableCellsPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        tableColumnWidth: const IntrinsicColumnWidth(),
+      ),
+    );
+  }
+}
+
+// ─── Thinking indicator ──────────────────────────────────────
+
+class _ThinkingIndicator extends StatefulWidget {
+  const _ThinkingIndicator();
+
+  @override
+  State<_ThinkingIndicator> createState() => _ThinkingIndicatorState();
+}
+
+class _ThinkingIndicatorState extends State<_ThinkingIndicator> {
+  int _step = 0;
+  final List<String> _steps = [
+    'Réflexion…',
+    'Analyse du problème…',
+    'Recherche de théorèmes…',
+    'Construction de la solution…',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _cycleSteps();
+  }
+
+  void _cycleSteps() async {
+    while (mounted) {
+      await Future.delayed(const Duration(milliseconds: 1600));
+      if (!mounted) return;
+      setState(() => _step = (_step + 1) % _steps.length);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14, right: 40),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor:
+                      AlwaysStoppedAnimation(AppColors.primary.withOpacity(0.7)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 350),
+                transitionBuilder: (child, anim) =>
+                    FadeTransition(opacity: anim, child: child),
+                child: Text(
+                  _steps[_step],
+                  key: ValueKey(_step),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Input bar ───────────────────────────────────────────────
+
+class _GrokInputBar extends StatefulWidget {
+  final TextEditingController controller;
+  final bool isLoading;
+  final VoidCallback onSend;
+  final VoidCallback onPickFile;
+  final Future<void> Function({bool camera}) onPickImage;
+  final VoidCallback onFocus;
+  final bool hasAttachments;
+  final ValueChanged<File> onAttachRecorded;
+  final VoidCallback onStop;
+
+  const _GrokInputBar({
+    required this.controller,
+    required this.isLoading,
+    required this.onSend,
+    required this.onPickFile,
+    required this.onPickImage,
+    required this.onFocus,
+    required this.hasAttachments,
+    required this.onAttachRecorded,
+    required this.onStop,
+  });
+
+  @override
+  State<_GrokInputBar> createState() => _GrokInputBarState();
+}
+
+class _GrokInputBarState extends State<_GrokInputBar> {
+  final FocusNode _focusNode = FocusNode();
+  final AudioRecorder _recorder = AudioRecorder();
+  bool _recording = false;
+  bool _expanded = false;
+  bool _hasText = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _hasText = widget.controller.text.trim().isNotEmpty;
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    _recorder.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggleRecording() async {
+    if (_recording) {
+      final path = await _recorder.stop();
+      if (!mounted) return;
+      setState(() => _recording = false);
+      if (path != null && path.isNotEmpty) {
+        widget.onAttachRecorded(File(path));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enregistrement ajouté aux pièces jointes.')));
+      }
+      return;
+    }
+    try {
+      if (!await _recorder.hasPermission()) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Autorise le microphone pour enregistrer un audio.')));
+        return;
+      }
+      final directory = await getTemporaryDirectory();
+      final path = '${directory.path}/exalab_audio_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 128000, sampleRate: 44100), path: path);
+      if (mounted) setState(() => _recording = true);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Enregistrement impossible : $error')));
+    }
+  }
+
+  Future<void> _showAttachments() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Ajouter à votre message', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Ouvrir la caméra'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: true); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Ouvrir la galerie'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: false); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.attach_file_rounded),
+              title: const Text('Sélectionner un fichier'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickFile(); },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final desktop = MediaQuery.sizeOf(context).width >= 1024;
+    final canSend = _hasText || widget.hasAttachments;
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        desktop ? 16 : 10, 8, desktop ? 16 : 10,
+        MediaQuery.of(context).padding.bottom + (desktop ? 14 : 8),
+      ),
+      decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: double.infinity),
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(8, 10, 8, 7),
+              decoration: BoxDecoration(
+                color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF292B30) : const Color(0xFFF3F4F6),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: widget.controller,
+                    focusNode: _focusNode,
+                    minLines: 1,
+                    maxLines: _expanded ? 12 : 5,
+                    textCapitalization: TextCapitalization.sentences,
+                    keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.newline,
+                    style: TextStyle(fontSize: 16, height: 1.42, color: Theme.of(context).colorScheme.onSurface),
+                    decoration: const InputDecoration(
+                      hintText: 'Posez une question',
+                      hintStyle: TextStyle(color: Color(0xFF929292), fontSize: 16),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      errorBorder: InputBorder.none,
+                      focusedErrorBorder: InputBorder.none,
+                      isCollapsed: true,
+                      contentPadding: EdgeInsets.fromLTRB(12, 4, 12, 10),
+                    ),
+                    onTap: () {
+                      setState(() => _expanded = true);
+                      widget.onFocus();
+                    },
+                    onChanged: (value) => setState(() => _hasText = value.trim().isNotEmpty),
+                  ),
+                  const SizedBox(height: 7),
+                  Row(
+                    children: [
+                      _ComposerButton(icon: Icons.add_rounded, tooltip: 'Ajouter', onTap: _showAttachments),
+                      const SizedBox(width: 8),
+                      if (_expanded)
+                        _ComposerButton(
+                          icon: Icons.unfold_less_rounded,
+                          tooltip: 'Réduire le champ',
+                          onTap: () {
+                            _focusNode.unfocus();
+                            setState(() => _expanded = false);
+                          },
+                        ),
+                      const Spacer(),
+                      if (widget.isLoading)
+                        _ComposerButton(icon: Icons.stop_rounded, tooltip: 'Arrêter la génération', active: true, onTap: widget.onStop),
+                      if (widget.isLoading)
+                        const Padding(
+                          padding: EdgeInsets.only(right: 10),
+                          child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                        ),
+                      _ComposerButton(
+                        icon: _recording ? Icons.stop_rounded : Icons.mic_none_rounded,
+                        tooltip: _recording ? 'Arrêter l’enregistrement' : 'Enregistrer un audio',
+                        active: _recording,
+                        onTap: _toggleRecording,
+                      ),
+                      const SizedBox(width: 8),
+                      if (!widget.isLoading) GestureDetector(
+                        onTap: !canSend ? null : () {
+                          widget.onSend();
+                          setState(() { _hasText = false; _expanded = false; });
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 11),
+                          decoration: BoxDecoration(
+                            color: canSend && !widget.isLoading ? Colors.black : const Color(0xFFE5E5E5),
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.arrow_upward_rounded, size: 18, color: canSend && !widget.isLoading ? Colors.white : const Color(0xFF888888)),
+                            const SizedBox(width: 6),
+                            Text('Envoyer', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _hasText && !widget.isLoading ? Colors.white : const Color(0xFF888888))),
+                          ]),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ComposerButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final bool active;
+  const _ComposerButton({required this.icon, required this.tooltip, required this.onTap, this.active = false});
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: Material(
+      color: active ? const Color(0xFFFFE5E5) : const Color(0xFFEFEFEF),
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 22, color: active ? const Color(0xFFD93025) : const Color(0xFF333333))),
+      ),
+    ),
+  );
+}
+).allMatches(value).length;
+  if (delimiterCount.isOdd) {
+    final index = value.lastIndexOf(r'$');
+    if (index >= 0) value = value.replaceRange(index, index + 1, r'\\$');
+  }
+  return value;
+}
+
+class _MessageContent extends StatelessWidget {
+  final ChatMessage message;
+  final bool isUser;
+
+  const _MessageContent({required this.message, required this.isUser});
+
+  Future<void> _onTapLink(String text, String? href, String title) async {
+    if (href == null) return;
+    final uri = Uri.tryParse(href);
+    if (uri != null && await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textColor = isUser ? Colors.white : AppColors.textPrimary;
+    final linkColor = isUser ? Colors.white : AppColors.primary;
+
+    return MarkdownBody(
+      data: _normalizeMathDelimiters(message.content),
+      selectable: true,
+      onTapLink: _onTapLink,
+      builders: {
+        'latex': LatexElementBuilder(
+          textStyle: TextStyle(
+            color: textColor,
+            fontWeight: FontWeight.w500,
+            fontSize: 15.5,
+          ),
+        ),
+      },
+      extensionSet: md.ExtensionSet(
+        [
+          ...md.ExtensionSet.gitHubFlavored.blockSyntaxes,
+          LatexBlockSyntax(),
+          const md.TableSyntax(),
+        ],
+        [
+          md.EmojiSyntax(),
+          ...md.ExtensionSet.gitHubFlavored.inlineSyntaxes,
+          LatexInlineSyntax(),
+        ],
+      ),
+      styleSheet: MarkdownStyleSheet(
+        p: TextStyle(
+          color: textColor,
+          fontSize: 15.5,
+          height: 1.55,
+        ),
+        strong: TextStyle(
+          color: textColor,
+          fontWeight: FontWeight.w700,
+          fontSize: 15.5,
+        ),
+        em: TextStyle(
+          color: textColor,
+          fontStyle: FontStyle.italic,
+          fontSize: 15.5,
+        ),
+        listBullet: TextStyle(
+          color: textColor,
+          fontSize: 15.5,
+        ),
+        a: TextStyle(
+          color: linkColor,
+          decoration: TextDecoration.underline,
+          fontWeight: FontWeight.w500,
+        ),
+        code: TextStyle(
+          backgroundColor: isUser ? Colors.white24 : const Color(0xFFF0F0F0),
+          color: isUser ? Colors.white : AppColors.primary,
+          fontSize: 13.5,
+        ),
+        codeblockDecoration: BoxDecoration(
+          color: isUser ? Colors.white10 : const Color(0xFFF5F5F5),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        blockquote: TextStyle(
+          color: isUser ? Colors.white70 : AppColors.textSecondary,
+          fontSize: 14.5,
+        ),
+        blockquoteDecoration: const BoxDecoration(),
+        h1: TextStyle(
+          color: textColor,
+          fontSize: 19,
+          fontWeight: FontWeight.w700,
+        ),
+        h2: TextStyle(
+          color: textColor,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+        ),
+        h3: TextStyle(
+          color: textColor,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
+        // Tables
+        tableHead: TextStyle(
+          color: textColor,
+          fontWeight: FontWeight.w700,
+          fontSize: 14.5,
+        ),
+        tableBody: TextStyle(
+          color: textColor,
+          fontSize: 14.5,
+        ),
+        tableBorder: TableBorder.all(
+          color: isUser ? Colors.white38 : AppColors.divider,
+          width: 1,
+        ),
+        tableHeadAlign: TextAlign.left,
+        tableCellsPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        tableColumnWidth: const IntrinsicColumnWidth(),
+      ),
+    );
+  }
+}
+
+// ─── Thinking indicator ──────────────────────────────────────
+
+class _ThinkingIndicator extends StatefulWidget {
+  const _ThinkingIndicator();
+
+  @override
+  State<_ThinkingIndicator> createState() => _ThinkingIndicatorState();
+}
+
+class _ThinkingIndicatorState extends State<_ThinkingIndicator> {
+  int _step = 0;
+  final List<String> _steps = [
+    'Réflexion…',
+    'Analyse du problème…',
+    'Recherche de théorèmes…',
+    'Construction de la solution…',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _cycleSteps();
+  }
+
+  void _cycleSteps() async {
+    while (mounted) {
+      await Future.delayed(const Duration(milliseconds: 1600));
+      if (!mounted) return;
+      setState(() => _step = (_step + 1) % _steps.length);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14, right: 40),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor:
+                      AlwaysStoppedAnimation(AppColors.primary.withOpacity(0.7)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 350),
+                transitionBuilder: (child, anim) =>
+                    FadeTransition(opacity: anim, child: child),
+                child: Text(
+                  _steps[_step],
+                  key: ValueKey(_step),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Input bar ───────────────────────────────────────────────
+
+class _GrokInputBar extends StatefulWidget {
+  final TextEditingController controller;
+  final bool isLoading;
+  final VoidCallback onSend;
+  final VoidCallback onPickFile;
+  final Future<void> Function({bool camera}) onPickImage;
+  final VoidCallback onFocus;
+  final bool hasAttachments;
+  final ValueChanged<File> onAttachRecorded;
+  final VoidCallback onStop;
+
+  const _GrokInputBar({
+    required this.controller,
+    required this.isLoading,
+    required this.onSend,
+    required this.onPickFile,
+    required this.onPickImage,
+    required this.onFocus,
+    required this.hasAttachments,
+    required this.onAttachRecorded,
+    required this.onStop,
+  });
+
+  @override
+  State<_GrokInputBar> createState() => _GrokInputBarState();
+}
+
+class _GrokInputBarState extends State<_GrokInputBar> {
+  final FocusNode _focusNode = FocusNode();
+  final AudioRecorder _recorder = AudioRecorder();
+  bool _recording = false;
+  bool _expanded = false;
+  bool _hasText = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _hasText = widget.controller.text.trim().isNotEmpty;
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    _recorder.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggleRecording() async {
+    if (_recording) {
+      final path = await _recorder.stop();
+      if (!mounted) return;
+      setState(() => _recording = false);
+      if (path != null && path.isNotEmpty) {
+        widget.onAttachRecorded(File(path));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enregistrement ajouté aux pièces jointes.')));
+      }
+      return;
+    }
+    try {
+      if (!await _recorder.hasPermission()) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Autorise le microphone pour enregistrer un audio.')));
+        return;
+      }
+      final directory = await getTemporaryDirectory();
+      final path = '${directory.path}/exalab_audio_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 128000, sampleRate: 44100), path: path);
+      if (mounted) setState(() => _recording = true);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Enregistrement impossible : $error')));
+    }
+  }
+
+  Future<void> _showAttachments() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Ajouter à votre message', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Ouvrir la caméra'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: true); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Ouvrir la galerie'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: false); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.attach_file_rounded),
+              title: const Text('Sélectionner un fichier'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickFile(); },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final desktop = MediaQuery.sizeOf(context).width >= 1024;
+    final canSend = _hasText || widget.hasAttachments;
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        desktop ? 16 : 10, 8, desktop ? 16 : 10,
+        MediaQuery.of(context).padding.bottom + (desktop ? 14 : 8),
+      ),
+      decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: double.infinity),
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(8, 10, 8, 7),
+              decoration: BoxDecoration(
+                color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF292B30) : const Color(0xFFF3F4F6),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: widget.controller,
+                    focusNode: _focusNode,
+                    minLines: 1,
+                    maxLines: _expanded ? 12 : 5,
+                    textCapitalization: TextCapitalization.sentences,
+                    keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.newline,
+                    style: TextStyle(fontSize: 16, height: 1.42, color: Theme.of(context).colorScheme.onSurface),
+                    decoration: const InputDecoration(
+                      hintText: 'Posez une question',
+                      hintStyle: TextStyle(color: Color(0xFF929292), fontSize: 16),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      errorBorder: InputBorder.none,
+                      focusedErrorBorder: InputBorder.none,
+                      isCollapsed: true,
+                      contentPadding: EdgeInsets.fromLTRB(12, 4, 12, 10),
+                    ),
+                    onTap: () {
+                      setState(() => _expanded = true);
+                      widget.onFocus();
+                    },
+                    onChanged: (value) => setState(() => _hasText = value.trim().isNotEmpty),
+                  ),
+                  const SizedBox(height: 7),
+                  Row(
+                    children: [
+                      _ComposerButton(icon: Icons.add_rounded, tooltip: 'Ajouter', onTap: _showAttachments),
+                      const SizedBox(width: 8),
+                      if (_expanded)
+                        _ComposerButton(
+                          icon: Icons.unfold_less_rounded,
+                          tooltip: 'Réduire le champ',
+                          onTap: () {
+                            _focusNode.unfocus();
+                            setState(() => _expanded = false);
+                          },
+                        ),
+                      const Spacer(),
+                      if (widget.isLoading)
+                        _ComposerButton(icon: Icons.stop_rounded, tooltip: 'Arrêter la génération', active: true, onTap: widget.onStop),
+                      if (widget.isLoading)
+                        const Padding(
+                          padding: EdgeInsets.only(right: 10),
+                          child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                        ),
+                      _ComposerButton(
+                        icon: _recording ? Icons.stop_rounded : Icons.mic_none_rounded,
+                        tooltip: _recording ? 'Arrêter l’enregistrement' : 'Enregistrer un audio',
+                        active: _recording,
+                        onTap: _toggleRecording,
+                      ),
+                      const SizedBox(width: 8),
+                      if (!widget.isLoading) GestureDetector(
+                        onTap: !canSend ? null : () {
+                          widget.onSend();
+                          setState(() { _hasText = false; _expanded = false; });
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 11),
+                          decoration: BoxDecoration(
+                            color: canSend && !widget.isLoading ? Colors.black : const Color(0xFFE5E5E5),
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.arrow_upward_rounded, size: 18, color: canSend && !widget.isLoading ? Colors.white : const Color(0xFF888888)),
+                            const SizedBox(width: 6),
+                            Text('Envoyer', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _hasText && !widget.isLoading ? Colors.white : const Color(0xFF888888))),
+                          ]),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ComposerButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final bool active;
+  const _ComposerButton({required this.icon, required this.tooltip, required this.onTap, this.active = false});
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: Material(
+      color: active ? const Color(0xFFFFE5E5) : const Color(0xFFEFEFEF),
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 22, color: active ? const Color(0xFFD93025) : const Color(0xFF333333))),
+      ),
+    ),
+  );
+}
+)
+      .replaceAll(r'\\[', r'$$')
+      .replaceAll(r'\\]', r'$$');
+}
+
+class _MessageContent extends StatelessWidget {
+  final ChatMessage message;
+  final bool isUser;
+
+  const _MessageContent({required this.message, required this.isUser});
+
+  Future<void> _onTapLink(String text, String? href, String title) async {
+    if (href == null) return;
+    final uri = Uri.tryParse(href);
+    if (uri != null && await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textColor = isUser ? Colors.white : AppColors.textPrimary;
+    final linkColor = isUser ? Colors.white : AppColors.primary;
+
+    return MarkdownBody(
+      data: _normalizeMathDelimiters(message.content),
+      selectable: true,
+      onTapLink: _onTapLink,
+      builders: {
+        'latex': LatexElementBuilder(
+          textStyle: TextStyle(
+            color: textColor,
+            fontWeight: FontWeight.w500,
+            fontSize: 15.5,
+          ),
+        ),
+      },
+      extensionSet: md.ExtensionSet(
+        [
+          ...md.ExtensionSet.gitHubFlavored.blockSyntaxes,
+          LatexBlockSyntax(),
+          const md.TableSyntax(),
+        ],
+        [
+          md.EmojiSyntax(),
+          ...md.ExtensionSet.gitHubFlavored.inlineSyntaxes,
+          LatexInlineSyntax(),
+        ],
+      ),
+      styleSheet: MarkdownStyleSheet(
+        p: TextStyle(
+          color: textColor,
+          fontSize: 15.5,
+          height: 1.55,
+        ),
+        strong: TextStyle(
+          color: textColor,
+          fontWeight: FontWeight.w700,
+          fontSize: 15.5,
+        ),
+        em: TextStyle(
+          color: textColor,
+          fontStyle: FontStyle.italic,
+          fontSize: 15.5,
+        ),
+        listBullet: TextStyle(
+          color: textColor,
+          fontSize: 15.5,
+        ),
+        a: TextStyle(
+          color: linkColor,
+          decoration: TextDecoration.underline,
+          fontWeight: FontWeight.w500,
+        ),
+        code: TextStyle(
+          backgroundColor: isUser ? Colors.white24 : const Color(0xFFF0F0F0),
+          color: isUser ? Colors.white : AppColors.primary,
+          fontSize: 13.5,
+        ),
+        codeblockDecoration: BoxDecoration(
+          color: isUser ? Colors.white10 : const Color(0xFFF5F5F5),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        blockquote: TextStyle(
+          color: isUser ? Colors.white70 : AppColors.textSecondary,
+          fontSize: 14.5,
+        ),
+        blockquoteDecoration: const BoxDecoration(),
+        h1: TextStyle(
+          color: textColor,
+          fontSize: 19,
+          fontWeight: FontWeight.w700,
+        ),
+        h2: TextStyle(
+          color: textColor,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+        ),
+        h3: TextStyle(
+          color: textColor,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
+        // Tables
+        tableHead: TextStyle(
+          color: textColor,
+          fontWeight: FontWeight.w700,
+          fontSize: 14.5,
+        ),
+        tableBody: TextStyle(
+          color: textColor,
+          fontSize: 14.5,
+        ),
+        tableBorder: TableBorder.all(
+          color: isUser ? Colors.white38 : AppColors.divider,
+          width: 1,
+        ),
+        tableHeadAlign: TextAlign.left,
+        tableCellsPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        tableColumnWidth: const IntrinsicColumnWidth(),
+      ),
+    );
+  }
+}
+
+// ─── Thinking indicator ──────────────────────────────────────
+
+class _ThinkingIndicator extends StatefulWidget {
+  const _ThinkingIndicator();
+
+  @override
+  State<_ThinkingIndicator> createState() => _ThinkingIndicatorState();
+}
+
+class _ThinkingIndicatorState extends State<_ThinkingIndicator> {
+  int _step = 0;
+  final List<String> _steps = [
+    'Réflexion…',
+    'Analyse du problème…',
+    'Recherche de théorèmes…',
+    'Construction de la solution…',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _cycleSteps();
+  }
+
+  void _cycleSteps() async {
+    while (mounted) {
+      await Future.delayed(const Duration(milliseconds: 1600));
+      if (!mounted) return;
+      setState(() => _step = (_step + 1) % _steps.length);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14, right: 40),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor:
+                      AlwaysStoppedAnimation(AppColors.primary.withOpacity(0.7)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 350),
+                transitionBuilder: (child, anim) =>
+                    FadeTransition(opacity: anim, child: child),
+                child: Text(
+                  _steps[_step],
+                  key: ValueKey(_step),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Input bar ───────────────────────────────────────────────
+
+class _GrokInputBar extends StatefulWidget {
+  final TextEditingController controller;
+  final bool isLoading;
+  final VoidCallback onSend;
+  final VoidCallback onPickFile;
+  final Future<void> Function({bool camera}) onPickImage;
+  final VoidCallback onFocus;
+  final bool hasAttachments;
+  final ValueChanged<File> onAttachRecorded;
+  final VoidCallback onStop;
+
+  const _GrokInputBar({
+    required this.controller,
+    required this.isLoading,
+    required this.onSend,
+    required this.onPickFile,
+    required this.onPickImage,
+    required this.onFocus,
+    required this.hasAttachments,
+    required this.onAttachRecorded,
+    required this.onStop,
+  });
+
+  @override
+  State<_GrokInputBar> createState() => _GrokInputBarState();
+}
+
+class _GrokInputBarState extends State<_GrokInputBar> {
+  final FocusNode _focusNode = FocusNode();
+  final AudioRecorder _recorder = AudioRecorder();
+  bool _recording = false;
+  bool _expanded = false;
+  bool _hasText = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _hasText = widget.controller.text.trim().isNotEmpty;
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    _recorder.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggleRecording() async {
+    if (_recording) {
+      final path = await _recorder.stop();
+      if (!mounted) return;
+      setState(() => _recording = false);
+      if (path != null && path.isNotEmpty) {
+        widget.onAttachRecorded(File(path));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enregistrement ajouté aux pièces jointes.')));
+      }
+      return;
+    }
+    try {
+      if (!await _recorder.hasPermission()) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Autorise le microphone pour enregistrer un audio.')));
+        return;
+      }
+      final directory = await getTemporaryDirectory();
+      final path = '${directory.path}/exalab_audio_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 128000, sampleRate: 44100), path: path);
+      if (mounted) setState(() => _recording = true);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Enregistrement impossible : $error')));
+    }
+  }
+
+  Future<void> _showAttachments() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Ajouter à votre message', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Ouvrir la caméra'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: true); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Ouvrir la galerie'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: false); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.attach_file_rounded),
+              title: const Text('Sélectionner un fichier'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickFile(); },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final desktop = MediaQuery.sizeOf(context).width >= 1024;
+    final canSend = _hasText || widget.hasAttachments;
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        desktop ? 16 : 10, 8, desktop ? 16 : 10,
+        MediaQuery.of(context).padding.bottom + (desktop ? 14 : 8),
+      ),
+      decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: double.infinity),
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(8, 10, 8, 7),
+              decoration: BoxDecoration(
+                color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF292B30) : const Color(0xFFF3F4F6),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: widget.controller,
+                    focusNode: _focusNode,
+                    minLines: 1,
+                    maxLines: _expanded ? 12 : 5,
+                    textCapitalization: TextCapitalization.sentences,
+                    keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.newline,
+                    style: TextStyle(fontSize: 16, height: 1.42, color: Theme.of(context).colorScheme.onSurface),
+                    decoration: const InputDecoration(
+                      hintText: 'Posez une question',
+                      hintStyle: TextStyle(color: Color(0xFF929292), fontSize: 16),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      errorBorder: InputBorder.none,
+                      focusedErrorBorder: InputBorder.none,
+                      isCollapsed: true,
+                      contentPadding: EdgeInsets.fromLTRB(12, 4, 12, 10),
+                    ),
+                    onTap: () {
+                      setState(() => _expanded = true);
+                      widget.onFocus();
+                    },
+                    onChanged: (value) => setState(() => _hasText = value.trim().isNotEmpty),
+                  ),
+                  const SizedBox(height: 7),
+                  Row(
+                    children: [
+                      _ComposerButton(icon: Icons.add_rounded, tooltip: 'Ajouter', onTap: _showAttachments),
+                      const SizedBox(width: 8),
+                      if (_expanded)
+                        _ComposerButton(
+                          icon: Icons.unfold_less_rounded,
+                          tooltip: 'Réduire le champ',
+                          onTap: () {
+                            _focusNode.unfocus();
+                            setState(() => _expanded = false);
+                          },
+                        ),
+                      const Spacer(),
+                      if (widget.isLoading)
+                        _ComposerButton(icon: Icons.stop_rounded, tooltip: 'Arrêter la génération', active: true, onTap: widget.onStop),
+                      if (widget.isLoading)
+                        const Padding(
+                          padding: EdgeInsets.only(right: 10),
+                          child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                        ),
+                      _ComposerButton(
+                        icon: _recording ? Icons.stop_rounded : Icons.mic_none_rounded,
+                        tooltip: _recording ? 'Arrêter l’enregistrement' : 'Enregistrer un audio',
+                        active: _recording,
+                        onTap: _toggleRecording,
+                      ),
+                      const SizedBox(width: 8),
+                      if (!widget.isLoading) GestureDetector(
+                        onTap: !canSend ? null : () {
+                          widget.onSend();
+                          setState(() { _hasText = false; _expanded = false; });
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 11),
+                          decoration: BoxDecoration(
+                            color: canSend && !widget.isLoading ? Colors.black : const Color(0xFFE5E5E5),
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.arrow_upward_rounded, size: 18, color: canSend && !widget.isLoading ? Colors.white : const Color(0xFF888888)),
+                            const SizedBox(width: 6),
+                            Text('Envoyer', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _hasText && !widget.isLoading ? Colors.white : const Color(0xFF888888))),
+                          ]),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ComposerButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final bool active;
+  const _ComposerButton({required this.icon, required this.tooltip, required this.onTap, this.active = false});
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: Material(
+      color: active ? const Color(0xFFFFE5E5) : const Color(0xFFEFEFEF),
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 22, color: active ? const Color(0xFFD93025) : const Color(0xFF333333))),
+      ),
+    ),
+  );
+}
+).allMatches(value).length;
+  if (delimiterCount.isOdd) {
+    final index = value.lastIndexOf(r'$');
+    if (index >= 0) value = value.replaceRange(index, index + 1, r'\\$');
+  }
+  return value;
+}
+
+class _MessageContent extends StatelessWidget {
+  final ChatMessage message;
+  final bool isUser;
+
+  const _MessageContent({required this.message, required this.isUser});
+
+  Future<void> _onTapLink(String text, String? href, String title) async {
+    if (href == null) return;
+    final uri = Uri.tryParse(href);
+    if (uri != null && await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textColor = isUser ? Colors.white : AppColors.textPrimary;
+    final linkColor = isUser ? Colors.white : AppColors.primary;
+
+    return MarkdownBody(
+      data: _normalizeMathDelimiters(message.content),
+      selectable: true,
+      onTapLink: _onTapLink,
+      builders: {
+        'latex': LatexElementBuilder(
+          textStyle: TextStyle(
+            color: textColor,
+            fontWeight: FontWeight.w500,
+            fontSize: 15.5,
+          ),
+        ),
+      },
+      extensionSet: md.ExtensionSet(
+        [
+          ...md.ExtensionSet.gitHubFlavored.blockSyntaxes,
+          LatexBlockSyntax(),
+          const md.TableSyntax(),
+        ],
+        [
+          md.EmojiSyntax(),
+          ...md.ExtensionSet.gitHubFlavored.inlineSyntaxes,
+          LatexInlineSyntax(),
+        ],
+      ),
+      styleSheet: MarkdownStyleSheet(
+        p: TextStyle(
+          color: textColor,
+          fontSize: 15.5,
+          height: 1.55,
+        ),
+        strong: TextStyle(
+          color: textColor,
+          fontWeight: FontWeight.w700,
+          fontSize: 15.5,
+        ),
+        em: TextStyle(
+          color: textColor,
+          fontStyle: FontStyle.italic,
+          fontSize: 15.5,
+        ),
+        listBullet: TextStyle(
+          color: textColor,
+          fontSize: 15.5,
+        ),
+        a: TextStyle(
+          color: linkColor,
+          decoration: TextDecoration.underline,
+          fontWeight: FontWeight.w500,
+        ),
+        code: TextStyle(
+          backgroundColor: isUser ? Colors.white24 : const Color(0xFFF0F0F0),
+          color: isUser ? Colors.white : AppColors.primary,
+          fontSize: 13.5,
+        ),
+        codeblockDecoration: BoxDecoration(
+          color: isUser ? Colors.white10 : const Color(0xFFF5F5F5),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        blockquote: TextStyle(
+          color: isUser ? Colors.white70 : AppColors.textSecondary,
+          fontSize: 14.5,
+        ),
+        blockquoteDecoration: const BoxDecoration(),
+        h1: TextStyle(
+          color: textColor,
+          fontSize: 19,
+          fontWeight: FontWeight.w700,
+        ),
+        h2: TextStyle(
+          color: textColor,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+        ),
+        h3: TextStyle(
+          color: textColor,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
+        // Tables
+        tableHead: TextStyle(
+          color: textColor,
+          fontWeight: FontWeight.w700,
+          fontSize: 14.5,
+        ),
+        tableBody: TextStyle(
+          color: textColor,
+          fontSize: 14.5,
+        ),
+        tableBorder: TableBorder.all(
+          color: isUser ? Colors.white38 : AppColors.divider,
+          width: 1,
+        ),
+        tableHeadAlign: TextAlign.left,
+        tableCellsPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        tableColumnWidth: const IntrinsicColumnWidth(),
+      ),
+    );
+  }
+}
+
+// ─── Thinking indicator ──────────────────────────────────────
+
+class _ThinkingIndicator extends StatefulWidget {
+  const _ThinkingIndicator();
+
+  @override
+  State<_ThinkingIndicator> createState() => _ThinkingIndicatorState();
+}
+
+class _ThinkingIndicatorState extends State<_ThinkingIndicator> {
+  int _step = 0;
+  final List<String> _steps = [
+    'Réflexion…',
+    'Analyse du problème…',
+    'Recherche de théorèmes…',
+    'Construction de la solution…',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _cycleSteps();
+  }
+
+  void _cycleSteps() async {
+    while (mounted) {
+      await Future.delayed(const Duration(milliseconds: 1600));
+      if (!mounted) return;
+      setState(() => _step = (_step + 1) % _steps.length);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14, right: 40),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor:
+                      AlwaysStoppedAnimation(AppColors.primary.withOpacity(0.7)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 350),
+                transitionBuilder: (child, anim) =>
+                    FadeTransition(opacity: anim, child: child),
+                child: Text(
+                  _steps[_step],
+                  key: ValueKey(_step),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Input bar ───────────────────────────────────────────────
+
+class _GrokInputBar extends StatefulWidget {
+  final TextEditingController controller;
+  final bool isLoading;
+  final VoidCallback onSend;
+  final VoidCallback onPickFile;
+  final Future<void> Function({bool camera}) onPickImage;
+  final VoidCallback onFocus;
+  final bool hasAttachments;
+  final ValueChanged<File> onAttachRecorded;
+  final VoidCallback onStop;
+
+  const _GrokInputBar({
+    required this.controller,
+    required this.isLoading,
+    required this.onSend,
+    required this.onPickFile,
+    required this.onPickImage,
+    required this.onFocus,
+    required this.hasAttachments,
+    required this.onAttachRecorded,
+    required this.onStop,
+  });
+
+  @override
+  State<_GrokInputBar> createState() => _GrokInputBarState();
+}
+
+class _GrokInputBarState extends State<_GrokInputBar> {
+  final FocusNode _focusNode = FocusNode();
+  final AudioRecorder _recorder = AudioRecorder();
+  bool _recording = false;
+  bool _expanded = false;
+  bool _hasText = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _hasText = widget.controller.text.trim().isNotEmpty;
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    _recorder.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggleRecording() async {
+    if (_recording) {
+      final path = await _recorder.stop();
+      if (!mounted) return;
+      setState(() => _recording = false);
+      if (path != null && path.isNotEmpty) {
+        widget.onAttachRecorded(File(path));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enregistrement ajouté aux pièces jointes.')));
+      }
+      return;
+    }
+    try {
+      if (!await _recorder.hasPermission()) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Autorise le microphone pour enregistrer un audio.')));
+        return;
+      }
+      final directory = await getTemporaryDirectory();
+      final path = '${directory.path}/exalab_audio_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 128000, sampleRate: 44100), path: path);
+      if (mounted) setState(() => _recording = true);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Enregistrement impossible : $error')));
+    }
+  }
+
+  Future<void> _showAttachments() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Ajouter à votre message', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Ouvrir la caméra'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: true); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Ouvrir la galerie'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: false); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.attach_file_rounded),
+              title: const Text('Sélectionner un fichier'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickFile(); },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final desktop = MediaQuery.sizeOf(context).width >= 1024;
+    final canSend = _hasText || widget.hasAttachments;
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        desktop ? 16 : 10, 8, desktop ? 16 : 10,
+        MediaQuery.of(context).padding.bottom + (desktop ? 14 : 8),
+      ),
+      decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: double.infinity),
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(8, 10, 8, 7),
+              decoration: BoxDecoration(
+                color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF292B30) : const Color(0xFFF3F4F6),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: widget.controller,
+                    focusNode: _focusNode,
+                    minLines: 1,
+                    maxLines: _expanded ? 12 : 5,
+                    textCapitalization: TextCapitalization.sentences,
+                    keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.newline,
+                    style: TextStyle(fontSize: 16, height: 1.42, color: Theme.of(context).colorScheme.onSurface),
+                    decoration: const InputDecoration(
+                      hintText: 'Posez une question',
+                      hintStyle: TextStyle(color: Color(0xFF929292), fontSize: 16),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      errorBorder: InputBorder.none,
+                      focusedErrorBorder: InputBorder.none,
+                      isCollapsed: true,
+                      contentPadding: EdgeInsets.fromLTRB(12, 4, 12, 10),
+                    ),
+                    onTap: () {
+                      setState(() => _expanded = true);
+                      widget.onFocus();
+                    },
+                    onChanged: (value) => setState(() => _hasText = value.trim().isNotEmpty),
+                  ),
+                  const SizedBox(height: 7),
+                  Row(
+                    children: [
+                      _ComposerButton(icon: Icons.add_rounded, tooltip: 'Ajouter', onTap: _showAttachments),
+                      const SizedBox(width: 8),
+                      if (_expanded)
+                        _ComposerButton(
+                          icon: Icons.unfold_less_rounded,
+                          tooltip: 'Réduire le champ',
+                          onTap: () {
+                            _focusNode.unfocus();
+                            setState(() => _expanded = false);
+                          },
+                        ),
+                      const Spacer(),
+                      if (widget.isLoading)
+                        _ComposerButton(icon: Icons.stop_rounded, tooltip: 'Arrêter la génération', active: true, onTap: widget.onStop),
+                      if (widget.isLoading)
+                        const Padding(
+                          padding: EdgeInsets.only(right: 10),
+                          child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                        ),
+                      _ComposerButton(
+                        icon: _recording ? Icons.stop_rounded : Icons.mic_none_rounded,
+                        tooltip: _recording ? 'Arrêter l’enregistrement' : 'Enregistrer un audio',
+                        active: _recording,
+                        onTap: _toggleRecording,
+                      ),
+                      const SizedBox(width: 8),
+                      if (!widget.isLoading) GestureDetector(
+                        onTap: !canSend ? null : () {
+                          widget.onSend();
+                          setState(() { _hasText = false; _expanded = false; });
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 11),
+                          decoration: BoxDecoration(
+                            color: canSend && !widget.isLoading ? Colors.black : const Color(0xFFE5E5E5),
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.arrow_upward_rounded, size: 18, color: canSend && !widget.isLoading ? Colors.white : const Color(0xFF888888)),
+                            const SizedBox(width: 6),
+                            Text('Envoyer', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _hasText && !widget.isLoading ? Colors.white : const Color(0xFF888888))),
+                          ]),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ComposerButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final bool active;
+  const _ComposerButton({required this.icon, required this.tooltip, required this.onTap, this.active = false});
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: Material(
+      color: active ? const Color(0xFFFFE5E5) : const Color(0xFFEFEFEF),
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 22, color: active ? const Color(0xFFD93025) : const Color(0xFF333333))),
+      ),
+    ),
+  );
+}
+);
+  }
+  return value;
+}
+
+class _MessageContent extends StatelessWidget {
+  final ChatMessage message;
+  final bool isUser;
+
+  const _MessageContent({required this.message, required this.isUser});
+
+  Future<void> _onTapLink(String text, String? href, String title) async {
+    if (href == null) return;
+    final uri = Uri.tryParse(href);
+    if (uri != null && await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textColor = isUser ? Colors.white : AppColors.textPrimary;
+    final linkColor = isUser ? Colors.white : AppColors.primary;
+
+    return MarkdownBody(
+      data: _normalizeMathDelimiters(message.content),
+      selectable: true,
+      onTapLink: _onTapLink,
+      builders: {
+        'latex': LatexElementBuilder(
+          textStyle: TextStyle(
+            color: textColor,
+            fontWeight: FontWeight.w500,
+            fontSize: 15.5,
+          ),
+        ),
+      },
+      extensionSet: md.ExtensionSet(
+        [
+          ...md.ExtensionSet.gitHubFlavored.blockSyntaxes,
+          LatexBlockSyntax(),
+          const md.TableSyntax(),
+        ],
+        [
+          md.EmojiSyntax(),
+          ...md.ExtensionSet.gitHubFlavored.inlineSyntaxes,
+          LatexInlineSyntax(),
+        ],
+      ),
+      styleSheet: MarkdownStyleSheet(
+        p: TextStyle(
+          color: textColor,
+          fontSize: 15.5,
+          height: 1.55,
+        ),
+        strong: TextStyle(
+          color: textColor,
+          fontWeight: FontWeight.w700,
+          fontSize: 15.5,
+        ),
+        em: TextStyle(
+          color: textColor,
+          fontStyle: FontStyle.italic,
+          fontSize: 15.5,
+        ),
+        listBullet: TextStyle(
+          color: textColor,
+          fontSize: 15.5,
+        ),
+        a: TextStyle(
+          color: linkColor,
+          decoration: TextDecoration.underline,
+          fontWeight: FontWeight.w500,
+        ),
+        code: TextStyle(
+          backgroundColor: isUser ? Colors.white24 : const Color(0xFFF0F0F0),
+          color: isUser ? Colors.white : AppColors.primary,
+          fontSize: 13.5,
+        ),
+        codeblockDecoration: BoxDecoration(
+          color: isUser ? Colors.white10 : const Color(0xFFF5F5F5),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        blockquote: TextStyle(
+          color: isUser ? Colors.white70 : AppColors.textSecondary,
+          fontSize: 14.5,
+        ),
+        blockquoteDecoration: const BoxDecoration(),
+        h1: TextStyle(
+          color: textColor,
+          fontSize: 19,
+          fontWeight: FontWeight.w700,
+        ),
+        h2: TextStyle(
+          color: textColor,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+        ),
+        h3: TextStyle(
+          color: textColor,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
+        // Tables
+        tableHead: TextStyle(
+          color: textColor,
+          fontWeight: FontWeight.w700,
+          fontSize: 14.5,
+        ),
+        tableBody: TextStyle(
+          color: textColor,
+          fontSize: 14.5,
+        ),
+        tableBorder: TableBorder.all(
+          color: isUser ? Colors.white38 : AppColors.divider,
+          width: 1,
+        ),
+        tableHeadAlign: TextAlign.left,
+        tableCellsPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        tableColumnWidth: const IntrinsicColumnWidth(),
+      ),
+    );
+  }
+}
+
+// ─── Thinking indicator ──────────────────────────────────────
+
+class _ThinkingIndicator extends StatefulWidget {
+  const _ThinkingIndicator();
+
+  @override
+  State<_ThinkingIndicator> createState() => _ThinkingIndicatorState();
+}
+
+class _ThinkingIndicatorState extends State<_ThinkingIndicator> {
+  int _step = 0;
+  final List<String> _steps = [
+    'Réflexion…',
+    'Analyse du problème…',
+    'Recherche de théorèmes…',
+    'Construction de la solution…',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _cycleSteps();
+  }
+
+  void _cycleSteps() async {
+    while (mounted) {
+      await Future.delayed(const Duration(milliseconds: 1600));
+      if (!mounted) return;
+      setState(() => _step = (_step + 1) % _steps.length);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14, right: 40),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor:
+                      AlwaysStoppedAnimation(AppColors.primary.withOpacity(0.7)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 350),
+                transitionBuilder: (child, anim) =>
+                    FadeTransition(opacity: anim, child: child),
+                child: Text(
+                  _steps[_step],
+                  key: ValueKey(_step),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Input bar ───────────────────────────────────────────────
+
+class _GrokInputBar extends StatefulWidget {
+  final TextEditingController controller;
+  final bool isLoading;
+  final VoidCallback onSend;
+  final VoidCallback onPickFile;
+  final Future<void> Function({bool camera}) onPickImage;
+  final VoidCallback onFocus;
+  final bool hasAttachments;
+  final ValueChanged<File> onAttachRecorded;
+  final VoidCallback onStop;
+
+  const _GrokInputBar({
+    required this.controller,
+    required this.isLoading,
+    required this.onSend,
+    required this.onPickFile,
+    required this.onPickImage,
+    required this.onFocus,
+    required this.hasAttachments,
+    required this.onAttachRecorded,
+    required this.onStop,
+  });
+
+  @override
+  State<_GrokInputBar> createState() => _GrokInputBarState();
+}
+
+class _GrokInputBarState extends State<_GrokInputBar> {
+  final FocusNode _focusNode = FocusNode();
+  final AudioRecorder _recorder = AudioRecorder();
+  bool _recording = false;
+  bool _expanded = false;
+  bool _hasText = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _hasText = widget.controller.text.trim().isNotEmpty;
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    _recorder.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggleRecording() async {
+    if (_recording) {
+      final path = await _recorder.stop();
+      if (!mounted) return;
+      setState(() => _recording = false);
+      if (path != null && path.isNotEmpty) {
+        widget.onAttachRecorded(File(path));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enregistrement ajouté aux pièces jointes.')));
+      }
+      return;
+    }
+    try {
+      if (!await _recorder.hasPermission()) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Autorise le microphone pour enregistrer un audio.')));
+        return;
+      }
+      final directory = await getTemporaryDirectory();
+      final path = '${directory.path}/exalab_audio_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 128000, sampleRate: 44100), path: path);
+      if (mounted) setState(() => _recording = true);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Enregistrement impossible : $error')));
+    }
+  }
+
+  Future<void> _showAttachments() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Ajouter à votre message', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Ouvrir la caméra'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: true); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Ouvrir la galerie'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: false); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.attach_file_rounded),
+              title: const Text('Sélectionner un fichier'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickFile(); },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final desktop = MediaQuery.sizeOf(context).width >= 1024;
+    final canSend = _hasText || widget.hasAttachments;
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        desktop ? 16 : 10, 8, desktop ? 16 : 10,
+        MediaQuery.of(context).padding.bottom + (desktop ? 14 : 8),
+      ),
+      decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: double.infinity),
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(8, 10, 8, 7),
+              decoration: BoxDecoration(
+                color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF292B30) : const Color(0xFFF3F4F6),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: widget.controller,
+                    focusNode: _focusNode,
+                    minLines: 1,
+                    maxLines: _expanded ? 12 : 5,
+                    textCapitalization: TextCapitalization.sentences,
+                    keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.newline,
+                    style: TextStyle(fontSize: 16, height: 1.42, color: Theme.of(context).colorScheme.onSurface),
+                    decoration: const InputDecoration(
+                      hintText: 'Posez une question',
+                      hintStyle: TextStyle(color: Color(0xFF929292), fontSize: 16),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      errorBorder: InputBorder.none,
+                      focusedErrorBorder: InputBorder.none,
+                      isCollapsed: true,
+                      contentPadding: EdgeInsets.fromLTRB(12, 4, 12, 10),
+                    ),
+                    onTap: () {
+                      setState(() => _expanded = true);
+                      widget.onFocus();
+                    },
+                    onChanged: (value) => setState(() => _hasText = value.trim().isNotEmpty),
+                  ),
+                  const SizedBox(height: 7),
+                  Row(
+                    children: [
+                      _ComposerButton(icon: Icons.add_rounded, tooltip: 'Ajouter', onTap: _showAttachments),
+                      const SizedBox(width: 8),
+                      if (_expanded)
+                        _ComposerButton(
+                          icon: Icons.unfold_less_rounded,
+                          tooltip: 'Réduire le champ',
+                          onTap: () {
+                            _focusNode.unfocus();
+                            setState(() => _expanded = false);
+                          },
+                        ),
+                      const Spacer(),
+                      if (widget.isLoading)
+                        _ComposerButton(icon: Icons.stop_rounded, tooltip: 'Arrêter la génération', active: true, onTap: widget.onStop),
+                      if (widget.isLoading)
+                        const Padding(
+                          padding: EdgeInsets.only(right: 10),
+                          child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                        ),
+                      _ComposerButton(
+                        icon: _recording ? Icons.stop_rounded : Icons.mic_none_rounded,
+                        tooltip: _recording ? 'Arrêter l’enregistrement' : 'Enregistrer un audio',
+                        active: _recording,
+                        onTap: _toggleRecording,
+                      ),
+                      const SizedBox(width: 8),
+                      if (!widget.isLoading) GestureDetector(
+                        onTap: !canSend ? null : () {
+                          widget.onSend();
+                          setState(() { _hasText = false; _expanded = false; });
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 11),
+                          decoration: BoxDecoration(
+                            color: canSend && !widget.isLoading ? Colors.black : const Color(0xFFE5E5E5),
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.arrow_upward_rounded, size: 18, color: canSend && !widget.isLoading ? Colors.white : const Color(0xFF888888)),
+                            const SizedBox(width: 6),
+                            Text('Envoyer', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _hasText && !widget.isLoading ? Colors.white : const Color(0xFF888888))),
+                          ]),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ComposerButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final bool active;
+  const _ComposerButton({required this.icon, required this.tooltip, required this.onTap, this.active = false});
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: Material(
+      color: active ? const Color(0xFFFFE5E5) : const Color(0xFFEFEFEF),
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 22, color: active ? const Color(0xFFD93025) : const Color(0xFF333333))),
+      ),
+    ),
+  );
+}
+).allMatches(value).length;
+  if (delimiterCount.isOdd) {
+    final index = value.lastIndexOf(r'$');
+    if (index >= 0) value = value.replaceRange(index, index + 1, r'\\$');
+  }
+  return value;
+}
+
+class _MessageContent extends StatelessWidget {
+  final ChatMessage message;
+  final bool isUser;
+
+  const _MessageContent({required this.message, required this.isUser});
+
+  Future<void> _onTapLink(String text, String? href, String title) async {
+    if (href == null) return;
+    final uri = Uri.tryParse(href);
+    if (uri != null && await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textColor = isUser ? Colors.white : AppColors.textPrimary;
+    final linkColor = isUser ? Colors.white : AppColors.primary;
+
+    return MarkdownBody(
+      data: _normalizeMathDelimiters(message.content),
+      selectable: true,
+      onTapLink: _onTapLink,
+      builders: {
+        'latex': LatexElementBuilder(
+          textStyle: TextStyle(
+            color: textColor,
+            fontWeight: FontWeight.w500,
+            fontSize: 15.5,
+          ),
+        ),
+      },
+      extensionSet: md.ExtensionSet(
+        [
+          ...md.ExtensionSet.gitHubFlavored.blockSyntaxes,
+          LatexBlockSyntax(),
+          const md.TableSyntax(),
+        ],
+        [
+          md.EmojiSyntax(),
+          ...md.ExtensionSet.gitHubFlavored.inlineSyntaxes,
+          LatexInlineSyntax(),
+        ],
+      ),
+      styleSheet: MarkdownStyleSheet(
+        p: TextStyle(
+          color: textColor,
+          fontSize: 15.5,
+          height: 1.55,
+        ),
+        strong: TextStyle(
+          color: textColor,
+          fontWeight: FontWeight.w700,
+          fontSize: 15.5,
+        ),
+        em: TextStyle(
+          color: textColor,
+          fontStyle: FontStyle.italic,
+          fontSize: 15.5,
+        ),
+        listBullet: TextStyle(
+          color: textColor,
+          fontSize: 15.5,
+        ),
+        a: TextStyle(
+          color: linkColor,
+          decoration: TextDecoration.underline,
+          fontWeight: FontWeight.w500,
+        ),
+        code: TextStyle(
+          backgroundColor: isUser ? Colors.white24 : const Color(0xFFF0F0F0),
+          color: isUser ? Colors.white : AppColors.primary,
+          fontSize: 13.5,
+        ),
+        codeblockDecoration: BoxDecoration(
+          color: isUser ? Colors.white10 : const Color(0xFFF5F5F5),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        blockquote: TextStyle(
+          color: isUser ? Colors.white70 : AppColors.textSecondary,
+          fontSize: 14.5,
+        ),
+        blockquoteDecoration: const BoxDecoration(),
+        h1: TextStyle(
+          color: textColor,
+          fontSize: 19,
+          fontWeight: FontWeight.w700,
+        ),
+        h2: TextStyle(
+          color: textColor,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+        ),
+        h3: TextStyle(
+          color: textColor,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
+        // Tables
+        tableHead: TextStyle(
+          color: textColor,
+          fontWeight: FontWeight.w700,
+          fontSize: 14.5,
+        ),
+        tableBody: TextStyle(
+          color: textColor,
+          fontSize: 14.5,
+        ),
+        tableBorder: TableBorder.all(
+          color: isUser ? Colors.white38 : AppColors.divider,
+          width: 1,
+        ),
+        tableHeadAlign: TextAlign.left,
+        tableCellsPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        tableColumnWidth: const IntrinsicColumnWidth(),
+      ),
+    );
+  }
+}
+
+// ─── Thinking indicator ──────────────────────────────────────
+
+class _ThinkingIndicator extends StatefulWidget {
+  const _ThinkingIndicator();
+
+  @override
+  State<_ThinkingIndicator> createState() => _ThinkingIndicatorState();
+}
+
+class _ThinkingIndicatorState extends State<_ThinkingIndicator> {
+  int _step = 0;
+  final List<String> _steps = [
+    'Réflexion…',
+    'Analyse du problème…',
+    'Recherche de théorèmes…',
+    'Construction de la solution…',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _cycleSteps();
+  }
+
+  void _cycleSteps() async {
+    while (mounted) {
+      await Future.delayed(const Duration(milliseconds: 1600));
+      if (!mounted) return;
+      setState(() => _step = (_step + 1) % _steps.length);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14, right: 40),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor:
+                      AlwaysStoppedAnimation(AppColors.primary.withOpacity(0.7)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 350),
+                transitionBuilder: (child, anim) =>
+                    FadeTransition(opacity: anim, child: child),
+                child: Text(
+                  _steps[_step],
+                  key: ValueKey(_step),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Input bar ───────────────────────────────────────────────
+
+class _GrokInputBar extends StatefulWidget {
+  final TextEditingController controller;
+  final bool isLoading;
+  final VoidCallback onSend;
+  final VoidCallback onPickFile;
+  final Future<void> Function({bool camera}) onPickImage;
+  final VoidCallback onFocus;
+  final bool hasAttachments;
+  final ValueChanged<File> onAttachRecorded;
+  final VoidCallback onStop;
+
+  const _GrokInputBar({
+    required this.controller,
+    required this.isLoading,
+    required this.onSend,
+    required this.onPickFile,
+    required this.onPickImage,
+    required this.onFocus,
+    required this.hasAttachments,
+    required this.onAttachRecorded,
+    required this.onStop,
+  });
+
+  @override
+  State<_GrokInputBar> createState() => _GrokInputBarState();
+}
+
+class _GrokInputBarState extends State<_GrokInputBar> {
+  final FocusNode _focusNode = FocusNode();
+  final AudioRecorder _recorder = AudioRecorder();
+  bool _recording = false;
+  bool _expanded = false;
+  bool _hasText = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _hasText = widget.controller.text.trim().isNotEmpty;
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    _recorder.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggleRecording() async {
+    if (_recording) {
+      final path = await _recorder.stop();
+      if (!mounted) return;
+      setState(() => _recording = false);
+      if (path != null && path.isNotEmpty) {
+        widget.onAttachRecorded(File(path));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enregistrement ajouté aux pièces jointes.')));
+      }
+      return;
+    }
+    try {
+      if (!await _recorder.hasPermission()) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Autorise le microphone pour enregistrer un audio.')));
+        return;
+      }
+      final directory = await getTemporaryDirectory();
+      final path = '${directory.path}/exalab_audio_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 128000, sampleRate: 44100), path: path);
+      if (mounted) setState(() => _recording = true);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Enregistrement impossible : $error')));
+    }
+  }
+
+  Future<void> _showAttachments() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Ajouter à votre message', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Ouvrir la caméra'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: true); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Ouvrir la galerie'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: false); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.attach_file_rounded),
+              title: const Text('Sélectionner un fichier'),
+              onTap: () { Navigator.pop(sheetContext); widget.onPickFile(); },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final desktop = MediaQuery.sizeOf(context).width >= 1024;
+    final canSend = _hasText || widget.hasAttachments;
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        desktop ? 16 : 10, 8, desktop ? 16 : 10,
+        MediaQuery.of(context).padding.bottom + (desktop ? 14 : 8),
+      ),
+      decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: double.infinity),
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(8, 10, 8, 7),
+              decoration: BoxDecoration(
+                color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF292B30) : const Color(0xFFF3F4F6),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: widget.controller,
+                    focusNode: _focusNode,
+                    minLines: 1,
+                    maxLines: _expanded ? 12 : 5,
+                    textCapitalization: TextCapitalization.sentences,
+                    keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.newline,
+                    style: TextStyle(fontSize: 16, height: 1.42, color: Theme.of(context).colorScheme.onSurface),
+                    decoration: const InputDecoration(
+                      hintText: 'Posez une question',
+                      hintStyle: TextStyle(color: Color(0xFF929292), fontSize: 16),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      errorBorder: InputBorder.none,
+                      focusedErrorBorder: InputBorder.none,
+                      isCollapsed: true,
+                      contentPadding: EdgeInsets.fromLTRB(12, 4, 12, 10),
+                    ),
+                    onTap: () {
+                      setState(() => _expanded = true);
+                      widget.onFocus();
+                    },
+                    onChanged: (value) => setState(() => _hasText = value.trim().isNotEmpty),
+                  ),
+                  const SizedBox(height: 7),
+                  Row(
+                    children: [
+                      _ComposerButton(icon: Icons.add_rounded, tooltip: 'Ajouter', onTap: _showAttachments),
+                      const SizedBox(width: 8),
+                      if (_expanded)
+                        _ComposerButton(
+                          icon: Icons.unfold_less_rounded,
+                          tooltip: 'Réduire le champ',
+                          onTap: () {
+                            _focusNode.unfocus();
+                            setState(() => _expanded = false);
+                          },
+                        ),
+                      const Spacer(),
+                      if (widget.isLoading)
+                        _ComposerButton(icon: Icons.stop_rounded, tooltip: 'Arrêter la génération', active: true, onTap: widget.onStop),
+                      if (widget.isLoading)
+                        const Padding(
+                          padding: EdgeInsets.only(right: 10),
+                          child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                        ),
+                      _ComposerButton(
+                        icon: _recording ? Icons.stop_rounded : Icons.mic_none_rounded,
+                        tooltip: _recording ? 'Arrêter l’enregistrement' : 'Enregistrer un audio',
+                        active: _recording,
+                        onTap: _toggleRecording,
+                      ),
+                      const SizedBox(width: 8),
+                      if (!widget.isLoading) GestureDetector(
+                        onTap: !canSend ? null : () {
+                          widget.onSend();
+                          setState(() { _hasText = false; _expanded = false; });
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 11),
+                          decoration: BoxDecoration(
+                            color: canSend && !widget.isLoading ? Colors.black : const Color(0xFFE5E5E5),
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.arrow_upward_rounded, size: 18, color: canSend && !widget.isLoading ? Colors.white : const Color(0xFF888888)),
+                            const SizedBox(width: 6),
+                            Text('Envoyer', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _hasText && !widget.isLoading ? Colors.white : const Color(0xFF888888))),
+                          ]),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ComposerButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final bool active;
+  const _ComposerButton({required this.icon, required this.tooltip, required this.onTap, this.active = false});
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: Material(
+      color: active ? const Color(0xFFFFE5E5) : const Color(0xFFEFEFEF),
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 22, color: active ? const Color(0xFFD93025) : const Color(0xFF333333))),
+      ),
+    ),
+  );
+}
+)
       .replaceAll(r'\\)', r'$')
       .replaceAll(r'\\[', r'$$')
       .replaceAll(r'\\]', r'$$');

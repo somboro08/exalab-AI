@@ -1,10 +1,20 @@
 import 'dart:io';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/models.dart';
 
 class GeminiService {
+  http.Client? _activeClient;
+  bool _cancelRequested = false;
+
+  void cancelStream() {
+    _cancelRequested = true;
+    _activeClient?.close();
+    _activeClient = null;
+  }
   String _buildSystemPrompt({
     StudentProfile? student,
     TeacherProfile? teacher,
@@ -116,74 +126,98 @@ Tu peux aussi répondre aux questions de cours et expliquer une notion avec un e
     TeacherProfile? teacher,
     List<File>? attachedFiles,
   }) async* {
+    final client = Supabase.instance.client;
+    final session = client.auth.currentSession;
+    if (session == null) {
+      yield 'Connecte-toi pour envoyer un message.';
+      return;
+    }
+    _cancelRequested = false;
+    final httpClient = http.Client();
+    _activeClient = httpClient;
     try {
       var requestMessage = userMessage;
       if (attachedFiles != null) {
         for (final file in attachedFiles) {
           final extension = file.path.split('.').last.toLowerCase();
           if (extension == 'txt' || extension == 'tex') {
-            requestMessage += '\\n\\n[Document joint: ${file.path.split('/').last}]\\n${await file.readAsString()}';
+            requestMessage += '\n\n[Document joint: \${file.path.split('/').last}]\n\${await file.readAsString()}';
           }
         }
       }
-      final response = await Supabase.instance.client.functions.invoke(
-        'math-agent',
-        body: {
-          'message': requestMessage,
-          'systemPrompt': _buildSystemPrompt(student: student, teacher: teacher),
-          'history': history.map((message) => {
-            'role': message.isUser ? 'user' : 'model',
-            'content': message.content,
-          }).toList(),
-        },
-      );
-
-      final payload = response.data;
-      if (response.status < 200 || response.status >= 300) {
-        throw Exception('Math agent returned HTTP ${response.status}');
+      final request = http.Request('POST', Uri.parse('\${client.supabaseUrl}/functions/v1/math-agent'));
+      request.headers.addAll({
+        'Content-Type': 'application/json',
+        'Accept': 'text/event-stream',
+        'apikey': client.supabaseKey,
+        'Authorization': 'Bearer \${session.accessToken}',
+      });
+      request.body = jsonEncode({
+        'message': requestMessage,
+        'systemPrompt': _buildSystemPrompt(student: student, teacher: teacher),
+        'history': history.map((message) => {
+          'role': message.isUser ? 'user' : 'model',
+          'content': message.content,
+        }).toList(),
+      });
+      final response = await httpClient.send(request);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final errorBody = await response.stream.bytesToString();
+        throw Exception('Math agent HTTP \${response.statusCode}: $errorBody');
       }
-      if (payload is Map && payload['answer'] is String) {
-        final answer = payload['answer'] as String;
-        final rawSources = payload['sources'];
-        final sources = rawSources is List ? rawSources : const [];
-        if (sources.isEmpty) {
-          yield answer;
-        } else {
-          final references = sources.whereType<Map>().map((source) {
+      var fullAnswer = '';
+      final sourceLines = <String>[];
+      await for (final line in response.stream.transform(utf8.decoder).transform(const LineSplitter())) {
+        if (_cancelRequested) return;
+        if (!line.startsWith('data:')) continue;
+        final raw = line.substring(5).trim();
+        if (raw.isEmpty || raw == '[DONE]') continue;
+        final event = jsonDecode(raw);
+        if (event is! Map<String, dynamic>) continue;
+        if (event['error'] is String) throw Exception(event['error']);
+        final delta = event['delta'];
+        if (delta is String && delta.isNotEmpty) {
+          fullAnswer += delta;
+          yield delta;
+        }
+        final sources = event['sources'];
+        if (sources is List && sources.isNotEmpty) {
+          sourceLines.addAll(sources.whereType<Map>().map((source) {
             final title = source['title']?.toString() ?? 'Document pédagogique';
             final details = [
               source['type']?.toString(),
               source['level']?.toString(),
               source['institution']?.toString(),
-              source['page'] == null ? null : 'p. ${source['page']}',
+              source['page'] == null ? null : 'p. \${source['page']}',
             ].where((value) => value != null && value.isNotEmpty).join(' · ');
-            return '- **$title**${details.isEmpty ? '' : ' — $details'}';
-          }).toList();
-          yield '$answer\n\n---\n**Documents retrouvés dans la base ExaLab :**\n${references.join('\n')}';
+            return '- **$title**\${details.isEmpty ? '' : ' — $details'}';
+          }));
         }
-      } else {
-        yield 'Le service mathématique a renvoyé une réponse inattendue. Réessaie.';
+      }
+      if (_cancelRequested) return;
+      if (fullAnswer.trim().isEmpty) throw Exception('Le modèle n’a pas renvoyé de réponse exploitable.');
+      if (sourceLines.isNotEmpty) {
+        yield '\n\n---\n**Documents retrouvés dans la base ExaLab :**\n\${sourceLines.join('\n')}';
       }
     } catch (error, stack) {
-      debugPrint('EXALAB MATH AGENT ERROR: $error');
+      if (_cancelRequested) return;
+      debugPrint('EXALAB MATH AGENT STREAM ERROR: $error');
       debugPrint('$stack');
-      final message = error.toString();
-      final normalized = message.toLowerCase();
+      final normalized = error.toString().toLowerCase();
       if (normalized.contains('429') || normalized.contains('quota') || normalized.contains('resource_exhausted')) {
-        yield 'Le quota de requêtes IA est momentanément atteint. Patiente quelques instants puis réessaie.';
+        yield '\n\nLe quota de requêtes IA est momentanément atteint. Patiente quelques instants puis réessaie.';
       } else if (normalized.contains('402') || normalized.contains('insufficient_funds') || normalized.contains('insufficient balance')) {
-        yield 'Le crédit disponible est insuffisant pour cette requête. Recharge ton solde ou réessaie plus tard.';
-      } else if (normalized.contains('401') || normalized.contains('unauthorized')) {
-        yield 'Le service IA n’a pas accepté la requête. Réessaie plus tard ou contacte le support.';
+        yield '\n\nLe crédit disponible est insuffisant pour cette requête. Recharge ton solde ou réessaie plus tard.';
       } else if (normalized.contains('timeout') || normalized.contains('timed out')) {
-        yield 'Le service met trop de temps à répondre. Réessaie dans un instant.';
-      } else if (normalized.contains('socketexception') || normalized.contains('failed host lookup') || normalized.contains('network')) {
-        yield 'Connexion impossible au service mathématique. Vérifie ta connexion internet.';
-      } else if (normalized.contains('500') || normalized.contains('502') || normalized.contains('503')) {
-        yield 'Le service mathématique rencontre un problème temporaire. Réessaie dans quelques instants.';
+        yield '\n\nLe service met trop de temps à répondre. Réessaie dans un instant.';
+      } else if (normalized.contains('socketexception') || normalized.contains('network') || normalized.contains('connection')) {
+        yield '\n\nConnexion interrompue. Vérifie ton réseau puis réessaie.';
       } else {
-        yield 'Le service mathématique est momentanément indisponible. Réessaie dans un instant.';
+        yield '\n\nLe flux de génération a été interrompu. Tu peux réessayer.';
       }
+    } finally {
+      if (identical(_activeClient, httpClient)) _activeClient = null;
+      httpClient.close();
     }
   }
 }

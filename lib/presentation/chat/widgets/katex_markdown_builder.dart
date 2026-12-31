@@ -10,9 +10,6 @@ class KatexMarkdownElementBuilder extends MarkdownElementBuilder {
   const KatexMarkdownElementBuilder({this.textStyle});
 
   @override
-  bool isBlockElement() => true;
-
-  @override
   Widget visitElementAfter(md.Element element, TextStyle? preferredStyle) {
     final source = element.textContent.trim();
     if (source.isEmpty) return const SizedBox.shrink();

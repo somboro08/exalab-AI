@@ -344,6 +344,11 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
     return 'Une erreur est survenue pendant la génération. Ton message reste visible dans la conversation ; tu peux réessayer.';
   }
 
+  void cancelGeneration() {
+    _gemini.cancelStream();
+    _isLoading = false;
+  }
+
   void clearSession() {
     _sessionGeneration++;
     _sessionCreation = null;

@@ -141,16 +141,16 @@ Tu peux aussi répondre aux questions de cours et expliquer une notion avec un e
         for (final file in attachedFiles) {
           final extension = file.path.split('.').last.toLowerCase();
           if (extension == 'txt' || extension == 'tex') {
-            requestMessage += '\n\n[Document joint: \${file.path.split('/').last}]\n\${await file.readAsString()}';
+            requestMessage += '\n\n[Document joint: ${file.path.split('/').last}]\n${await file.readAsString()}';
           }
         }
       }
-      final request = http.Request('POST', Uri.parse('\${client.supabaseUrl}/functions/v1/math-agent'));
+      final request = http.Request('POST', Uri.parse('${client.supabaseUrl}/functions/v1/math-agent'));
       request.headers.addAll({
         'Content-Type': 'application/json',
         'Accept': 'text/event-stream',
         'apikey': client.supabaseKey,
-        'Authorization': 'Bearer \${session.accessToken}',
+        'Authorization': 'Bearer ${session.accessToken}',
       });
       request.body = jsonEncode({
         'message': requestMessage,
@@ -163,7 +163,7 @@ Tu peux aussi répondre aux questions de cours et expliquer une notion avec un e
       final response = await httpClient.send(request);
       if (response.statusCode < 200 || response.statusCode >= 300) {
         final errorBody = await response.stream.bytesToString();
-        throw Exception('Math agent HTTP \${response.statusCode}: $errorBody');
+        throw Exception('Math agent HTTP ${response.statusCode}: $errorBody');
       }
       var fullAnswer = '';
       final sourceLines = <String>[];
@@ -188,16 +188,16 @@ Tu peux aussi répondre aux questions de cours et expliquer une notion avec un e
               source['type']?.toString(),
               source['level']?.toString(),
               source['institution']?.toString(),
-              source['page'] == null ? null : 'p. \${source['page']}',
+              source['page'] == null ? null : 'p. ${source['page']}',
             ].where((value) => value != null && value.isNotEmpty).join(' · ');
-            return '- **$title**\${details.isEmpty ? '' : ' — $details'}';
+            return '- **$title**${details.isEmpty ? '' : ' — $details'}';
           }));
         }
       }
       if (_cancelRequested) return;
       if (fullAnswer.trim().isEmpty) throw Exception('Le modèle n’a pas renvoyé de réponse exploitable.');
       if (sourceLines.isNotEmpty) {
-        yield '\n\n---\n**Documents retrouvés dans la base ExaLab :**\n\${sourceLines.join('\n')}';
+        yield '\n\n---\n**Documents retrouvés dans la base ExaLab :**\n${sourceLines.join('\n')}';
       }
     } catch (error, stack) {
       if (_cancelRequested) return;

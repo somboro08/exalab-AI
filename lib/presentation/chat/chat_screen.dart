@@ -529,14 +529,6 @@ class _ChatBubbleState extends State<_ChatBubble> {
   }
 }
 
-String _normalizeMathDelimiters(String input) {
-  return input
-      .replaceAll(r'\(', r'
-      .replaceAll(r'\)', r'
-      .replaceAll(r'\[', r'$')
-      .replaceAll(r'\]', r'$');
-}
-
 class _MessageContent extends StatelessWidget {
   final ChatMessage message;
   final bool isUser;
@@ -557,7 +549,7 @@ class _MessageContent extends StatelessWidget {
     final linkColor = isUser ? Colors.white : AppColors.primary;
 
     return MarkdownBody(
-      data: _normalizeMathDelimiters(message.content),
+      data: message.content,
       selectable: true,
       onTapLink: _onTapLink,
       builders: {

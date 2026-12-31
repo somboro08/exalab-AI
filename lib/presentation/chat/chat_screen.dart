@@ -854,10 +854,7 @@ class _GrokInputBarState extends State<_GrokInputBar> {
         desktop ? 16 : 10, 8, desktop ? 16 : 10,
         MediaQuery.of(context).padding.bottom + (desktop ? 14 : 8),
       ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFEEEEEE))),
-      ),
+      decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: double.infinity),
@@ -868,7 +865,7 @@ class _GrokInputBarState extends State<_GrokInputBar> {
             child: Container(
               padding: const EdgeInsets.fromLTRB(8, 10, 8, 7),
               decoration: BoxDecoration(
-                color: const Color(0xFFF3F4F6),
+                color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF292B30) : const Color(0xFFF3F4F6),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Column(
@@ -882,11 +879,16 @@ class _GrokInputBarState extends State<_GrokInputBar> {
                     textCapitalization: TextCapitalization.sentences,
                     keyboardType: TextInputType.multiline,
                     textInputAction: TextInputAction.newline,
-                    style: const TextStyle(fontSize: 16, height: 1.42, color: Color(0xFF202124)),
+                    style: TextStyle(fontSize: 16, height: 1.42, color: Theme.of(context).colorScheme.onSurface),
                     decoration: const InputDecoration(
                       hintText: 'Posez une question',
                       hintStyle: TextStyle(color: Color(0xFF929292), fontSize: 16),
                       border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      errorBorder: InputBorder.none,
+                      focusedErrorBorder: InputBorder.none,
                       isCollapsed: true,
                       contentPadding: EdgeInsets.fromLTRB(12, 4, 12, 10),
                     ),
@@ -911,8 +913,6 @@ class _GrokInputBarState extends State<_GrokInputBar> {
                           },
                         ),
                       const Spacer(),
-                      if (widget.isLoading)
-                        _ComposerButton(icon: Icons.stop_rounded, tooltip: 'Arrêter la génération', active: true, onTap: widget.onStop),
                       if (widget.isLoading)
                         _ComposerButton(icon: Icons.stop_rounded, tooltip: 'Arrêter la génération', active: true, onTap: widget.onStop),
                       if (widget.isLoading)

@@ -119,7 +119,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     _inputController.clear();
     setState(() => _attachedFiles.clear());
     _manualScrollLocked = false;
-    _followStream = true;
+    _followStream = !_scrollController.hasClients || _scrollController.position.extentAfter < 50;
 
     try {
       await ref.read(chatMessagesProvider.notifier).sendMessage(
@@ -191,7 +191,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       final added = next.length - previous.length;
       if (added >= 2) {
         _manualScrollLocked = false;
-        _followStream = false;
         _anchorLatestAssistant(next);
       } else if (added == 1 && next.last.isLoading && next.last.content.isEmpty) {
         _anchorLatestAssistant(next);
@@ -359,6 +358,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             onFocus: _ensureDraftSession,
             hasAttachments: _attachedFiles.isNotEmpty,
             onAttachRecorded: (file) => setState(() => _attachedFiles.add(file)),
+            onStop: () => ref.read(chatMessagesProvider.notifier).cancelGeneration(),
           ),
         ],
       ),
@@ -746,6 +746,7 @@ class _GrokInputBar extends StatefulWidget {
   final VoidCallback onFocus;
   final bool hasAttachments;
   final ValueChanged<File> onAttachRecorded;
+  final VoidCallback onStop;
 
   const _GrokInputBar({
     required this.controller,
@@ -756,6 +757,7 @@ class _GrokInputBar extends StatefulWidget {
     required this.onFocus,
     required this.hasAttachments,
     required this.onAttachRecorded,
+    required this.onStop,
   });
 
   @override
@@ -910,6 +912,8 @@ class _GrokInputBarState extends State<_GrokInputBar> {
                         ),
                       const Spacer(),
                       if (widget.isLoading)
+                        _ComposerButton(icon: Icons.stop_rounded, tooltip: 'Arrêter la génération', active: true, onTap: widget.onStop),
+                      if (widget.isLoading)
                         const Padding(
                           padding: EdgeInsets.only(right: 10),
                           child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
@@ -921,8 +925,8 @@ class _GrokInputBarState extends State<_GrokInputBar> {
                         onTap: _toggleRecording,
                       ),
                       const SizedBox(width: 8),
-                      GestureDetector(
-                        onTap: widget.isLoading || !canSend ? null : () {
+                      if (!widget.isLoading) GestureDetector(
+                        onTap: !canSend ? null : () {
                           widget.onSend();
                           setState(() { _hasText = false; _expanded = false; });
                         },

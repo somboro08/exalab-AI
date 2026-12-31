@@ -308,8 +308,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     child: FloatingActionButton.small(
                       heroTag: 'chat-jump-bottom',
                       onPressed: _jumpToBottom,
-                      backgroundColor: Colors.white,
-                      foregroundColor: Colors.black,
+                      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      foregroundColor: Theme.of(context).colorScheme.onSurface,
                       child: const Icon(Icons.keyboard_arrow_down_rounded),
                     ),
                   ),
@@ -322,7 +322,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 constraints: const BoxConstraints(maxWidth: 980),
                 child: Container(
                   height: 56,
-                  color: Colors.white,
+                  color: Theme.of(context).colorScheme.surface,
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,

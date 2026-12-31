@@ -5,6 +5,9 @@
 // ============================================================
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_tts/flutter_tts.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -103,6 +106,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   void _openHistory(BuildContext context) { widget.onOpenMenu?.call(); }
+
+  void _splitMessage(String content) {
+    _startNewChat();
+    _inputController.text = content;
+    _inputController.selection = TextSelection.collapsed(offset: content.length);
+  }
+
+  Future<void> _resendMessage(String content) async {
+    _inputController.text = content;
+    _inputController.selection = TextSelection.collapsed(offset: content.length);
+    await _sendMessage();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -207,6 +222,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                             message: msg,
                             key: ValueKey(msg.id),
                             isWide: isWide,
+                            onSplit: () => _splitMessage(msg.content),
+                            onResend: () => _resendMessage(msg.content),
                           );
                         },
                       ),
@@ -323,60 +340,109 @@ class _WelcomePanel extends StatelessWidget {
 
 // ─── Chat Bubble ─────────────────────────────────────────────
 
-class _ChatBubble extends StatelessWidget {
+class _ChatBubble extends StatefulWidget {
   final ChatMessage message;
   final bool isWide;
+  final VoidCallback? onSplit;
+  final VoidCallback? onResend;
 
   const _ChatBubble({
     super.key,
     required this.message,
     this.isWide = false,
+    this.onSplit,
+    this.onResend,
   });
 
   @override
+  State<_ChatBubble> createState() => _ChatBubbleState();
+}
+
+class _ChatBubbleState extends State<_ChatBubble> {
+  final FlutterTts _tts = FlutterTts();
+  int _reaction = 0;
+
+  @override
+  void dispose() {
+    _tts.stop();
+    super.dispose();
+  }
+
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: widget.message.content));
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Message copié.'), duration: Duration(seconds: 1)));
+  }
+
+  Future<void> _speak() async {
+    await _tts.setLanguage('fr-FR');
+    await _tts.setSpeechRate(0.48);
+    await _tts.speak(widget.message.content);
+  }
+
+  Future<void> _share() async {
+    await Share.share(widget.message.content, subject: 'Message ExaLab');
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final message = widget.message;
     final isUser = message.isUser;
-
     if (message.isLoading) {
-      return const _ThinkingIndicator()
-          .animate()
-          .fadeIn(duration: 300.ms)
-          .slideY(begin: 0.05);
+      return const _ThinkingIndicator().animate().fadeIn(duration: 300.ms).slideY(begin: 0.05);
     }
-
     return Padding(
-      padding: EdgeInsets.only(
-        bottom: 14,
-        left: isUser ? (isWide ? 80 : 40) : 0,
-        right: isUser ? 0 : (isWide ? 80 : 40),
-      ),
+      padding: EdgeInsets.only(bottom: 14, left: isUser ? (widget.isWide ? 80 : 40) : 0, right: isUser ? 0 : (widget.isWide ? 80 : 40)),
       child: Align(
         alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
-        child: Container(
-          constraints: BoxConstraints(
-            maxWidth: isWide
-                ? 720
-                : MediaQuery.of(context).size.width * 0.86,
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
-            color: isUser ? AppColors.primary : Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: isUser
-                ? null
-                : [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.04),
-                      blurRadius: 10,
-                      offset: const Offset(0, 2),
-                    ),
+        child: Column(
+          crossAxisAlignment: isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          children: [
+            Container(
+              constraints: BoxConstraints(maxWidth: widget.isWide ? 720 : MediaQuery.of(context).size.width * 0.86),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: isUser ? AppColors.primary : Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: isUser ? null : [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 2))],
+              ),
+              child: _MessageContent(message: message, isUser: isUser),
+            ).animate().fadeIn(duration: 280.ms, curve: Curves.easeOut).slideY(begin: 0.06, curve: Curves.easeOutCubic),
+            Padding(
+              padding: const EdgeInsets.only(top: 3, left: 4, right: 4),
+              child: Wrap(
+                spacing: 2,
+                children: [
+                  IconButton(tooltip: 'Copier', visualDensity: VisualDensity.compact, iconSize: 17, onPressed: _copy, icon: const Icon(Icons.copy_rounded)),
+                  if (!isUser) ...[
+                    IconButton(tooltip: 'J’aime', visualDensity: VisualDensity.compact, iconSize: 18, color: _reaction == 1 ? AppColors.primary : null, onPressed: () => setState(() => _reaction = _reaction == 1 ? 0 : 1), icon: const Icon(Icons.thumb_up_alt_outlined)),
+                    IconButton(tooltip: 'Je n’aime pas', visualDensity: VisualDensity.compact, iconSize: 18, color: _reaction == -1 ? AppColors.primary : null, onPressed: () => setState(() => _reaction = _reaction == -1 ? 0 : -1), icon: const Icon(Icons.thumb_down_alt_outlined)),
+                    IconButton(tooltip: 'Écouter', visualDensity: VisualDensity.compact, iconSize: 18, onPressed: _speak, icon: const Icon(Icons.volume_up_outlined)),
                   ],
-          ),
-          child: _MessageContent(message: message, isUser: isUser),
-        )
-            .animate()
-            .fadeIn(duration: 280.ms, curve: Curves.easeOut)
-            .slideY(begin: 0.06, curve: Curves.easeOutCubic),
+                  IconButton(tooltip: 'Partager', visualDensity: VisualDensity.compact, iconSize: 18, onPressed: _share, icon: const Icon(Icons.share_outlined)),
+                  PopupMenuButton<String>(
+                    tooltip: 'Plus d’actions',
+                    iconSize: 19,
+                    padding: EdgeInsets.zero,
+                    onSelected: (value) {
+                      if (value == 'copy') _copy();
+                      if (value == 'speak') _speak();
+                      if (value == 'share') _share();
+                      if (value == 'split') widget.onSplit?.call();
+                      if (value == 'resend') widget.onResend?.call();
+                    },
+                    itemBuilder: (_) => [
+                      const PopupMenuItem(value: 'copy', child: ListTile(dense: true, leading: Icon(Icons.copy_rounded), title: Text('Copier'))),
+                      if (!isUser) const PopupMenuItem(value: 'speak', child: ListTile(dense: true, leading: Icon(Icons.volume_up_outlined), title: Text('Écouter en audio'))),
+                      const PopupMenuItem(value: 'share', child: ListTile(dense: true, leading: Icon(Icons.share_outlined), title: Text('Partager'))),
+                      const PopupMenuItem(value: 'split', child: ListTile(dense: true, leading: Icon(Icons.call_split_rounded), title: Text('Scinder en nouveau clavardage'))),
+                      const PopupMenuItem(value: 'resend', child: ListTile(dense: true, leading: Icon(Icons.refresh_rounded), title: Text('Renvoyer le message'))),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

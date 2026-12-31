@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 
 # Build Flutter Web with the same SDK version used by CI.
-FROM plugfox/flutter:3.50.4 AS build
+# Use the web-only image to avoid carrying Android tooling into Render's build.
+FROM plugfox/flutter:3.50.4-web AS build
 
 WORKDIR /app
 

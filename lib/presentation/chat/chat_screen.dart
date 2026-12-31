@@ -530,15 +530,11 @@ class _ChatBubbleState extends State<_ChatBubble> {
 }
 
 String _normalizeMathDelimiters(String input) {
-  var value = input
-      .replaceAllMapped(RegExp(r'\\\((.*?)\\\)', dotAll: true), (m) => r'$' + m[1]! + r'$')
-      .replaceAllMapped(RegExp(r'\\\[(.*?)\\\]', dotAll: true), (m) => r'$$' + m[1]! + r'$$');
-  final delimiterCount = RegExp(r'(?<!\\)\.allMatches(value).length;
-  if (delimiterCount.isOdd) {
-    final index = value.lastIndexOf(r'$');
-    if (index >= 0) value = value.replaceRange(index, index + 1, r'\;
-  }
-  return value;
+  return input
+      .replaceAll(r'\\(', r'$')
+      .replaceAll(r'\\)', r'$')
+      .replaceAll(r'\\[', r'$$')
+      .replaceAll(r'\\]', r'$$');
 }
 
 class _MessageContent extends StatelessWidget {

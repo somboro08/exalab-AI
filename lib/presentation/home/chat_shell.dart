@@ -128,7 +128,13 @@ class _ChatShellState extends ConsumerState<ChatShell> {
                   child: Row(
                     children: [
                       Expanded(child: _brand()),
-                      if (!drawer)
+                      if (drawer)
+                        IconButton(
+                          tooltip: 'Fermer le menu',
+                          onPressed: () => _scaffoldKey.currentState?.closeDrawer(),
+                          icon: const Icon(Icons.menu_open_rounded, size: 22),
+                        )
+                      else
                         IconButton(
                           tooltip: 'Réduire la barre latérale',
                           onPressed: () {

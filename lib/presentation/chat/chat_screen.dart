@@ -456,6 +456,12 @@ class _ChatBubbleState extends State<_ChatBubble> {
   int _reaction = 0;
 
   @override
+  void didUpdateWidget(covariant _ChatBubble oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.muted && widget.muted) _tts.stop();
+  }
+
+  @override
   void dispose() {
     _tts.stop();
     super.dispose();

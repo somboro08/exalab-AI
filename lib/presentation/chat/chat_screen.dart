@@ -11,6 +11,8 @@ import 'package:share_plus/share_plus.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_markdown_latex/flutter_markdown_latex.dart';
@@ -287,6 +289,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             onPickFile: _pickFile,
             onPickImage: _pickImage,
             onFocus: _ensureDraftSession,
+            hasAttachments: _attachedFiles.isNotEmpty,
+            onAttachRecorded: (file) => setState(() => _attachedFiles.add(file)),
           ),
         ],
       ),
@@ -677,6 +681,8 @@ class _GrokInputBar extends StatefulWidget {
   final VoidCallback onPickFile;
   final Future<void> Function({bool camera}) onPickImage;
   final VoidCallback onFocus;
+  final bool hasAttachments;
+  final ValueChanged<File> onAttachRecorded;
 
   const _GrokInputBar({
     required this.controller,
@@ -685,6 +691,8 @@ class _GrokInputBar extends StatefulWidget {
     required this.onPickFile,
     required this.onPickImage,
     required this.onFocus,
+    required this.hasAttachments,
+    required this.onAttachRecorded,
   });
 
   @override
@@ -693,6 +701,8 @@ class _GrokInputBar extends StatefulWidget {
 
 class _GrokInputBarState extends State<_GrokInputBar> {
   final FocusNode _focusNode = FocusNode();
+  final AudioRecorder _recorder = AudioRecorder();
+  bool _recording = false;
   bool _expanded = false;
   bool _hasText = false;
 
@@ -705,7 +715,33 @@ class _GrokInputBarState extends State<_GrokInputBar> {
   @override
   void dispose() {
     _focusNode.dispose();
+    _recorder.dispose();
     super.dispose();
+  }
+
+  Future<void> _toggleRecording() async {
+    if (_recording) {
+      final path = await _recorder.stop();
+      if (!mounted) return;
+      setState(() => _recording = false);
+      if (path != null && path.isNotEmpty) {
+        widget.onAttachRecorded(File(path));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enregistrement ajouté aux pièces jointes.')));
+      }
+      return;
+    }
+    try {
+      if (!await _recorder.hasPermission()) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Autorise le microphone pour enregistrer un audio.')));
+        return;
+      }
+      final directory = await getTemporaryDirectory();
+      final path = '${directory.path}/exalab_audio_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 128000, sampleRate: 44100), path: path);
+      if (mounted) setState(() => _recording = true);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Enregistrement impossible : $error')));
+    }
   }
 
   Future<void> _showAttachments() async {
@@ -747,6 +783,7 @@ class _GrokInputBarState extends State<_GrokInputBar> {
   @override
   Widget build(BuildContext context) {
     final desktop = MediaQuery.sizeOf(context).width >= 1024;
+    final canSend = _hasText || widget.hasAttachments;
     return Container(
       padding: EdgeInsets.fromLTRB(
         desktop ? 28 : 12, 10, desktop ? 28 : 12,
@@ -817,15 +854,14 @@ class _GrokInputBarState extends State<_GrokInputBar> {
                           child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
                         ),
                       _ComposerButton(
-                        icon: Icons.mic_none_rounded,
-                        tooltip: 'Enregistrer un audio',
-                        onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('L’enregistrement audio sera activé avec le module de traitement audio.')),
-                        ),
+                        icon: _recording ? Icons.stop_rounded : Icons.mic_none_rounded,
+                        tooltip: _recording ? 'Arrêter l’enregistrement' : 'Enregistrer un audio',
+                        active: _recording,
+                        onTap: _toggleRecording,
                       ),
                       const SizedBox(width: 8),
                       GestureDetector(
-                        onTap: widget.isLoading || !_hasText ? null : () {
+                        onTap: widget.isLoading || !canSend ? null : () {
                           widget.onSend();
                           setState(() { _hasText = false; _expanded = false; });
                         },
@@ -833,11 +869,11 @@ class _GrokInputBarState extends State<_GrokInputBar> {
                           duration: const Duration(milliseconds: 180),
                           padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 11),
                           decoration: BoxDecoration(
-                            color: _hasText && !widget.isLoading ? Colors.black : const Color(0xFFE5E5E5),
+                            color: canSend && !widget.isLoading ? Colors.black : const Color(0xFFE5E5E5),
                             borderRadius: BorderRadius.circular(24),
                           ),
                           child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            Icon(Icons.arrow_upward_rounded, size: 18, color: _hasText && !widget.isLoading ? Colors.white : const Color(0xFF888888)),
+                            Icon(Icons.arrow_upward_rounded, size: 18, color: canSend && !widget.isLoading ? Colors.white : const Color(0xFF888888)),
                             const SizedBox(width: 6),
                             Text('Envoyer', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _hasText && !widget.isLoading ? Colors.white : const Color(0xFF888888))),
                           ]),
@@ -859,18 +895,19 @@ class _ComposerButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;
   final VoidCallback onTap;
-  const _ComposerButton({required this.icon, required this.tooltip, required this.onTap});
+  final bool active;
+  const _ComposerButton({required this.icon, required this.tooltip, required this.onTap, this.active = false});
 
   @override
   Widget build(BuildContext context) => Tooltip(
     message: tooltip,
     child: Material(
-      color: const Color(0xFFEFEFEF),
+      color: active ? const Color(0xFFFFE5E5) : const Color(0xFFEFEFEF),
       shape: const CircleBorder(),
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: onTap,
-        child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 22, color: const Color(0xFF333333))),
+        child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 22, color: active ? const Color(0xFFD93025) : const Color(0xFF333333))),
       ),
     ),
   );

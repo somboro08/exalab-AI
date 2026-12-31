@@ -16,7 +16,7 @@ class KatexMarkdownElementBuilder extends MarkdownElementBuilder {
     final explicitDisplay = element.attributes['displayMode'] == 'true' ||
         element.attributes['display-mode'] == 'true' ||
         element.attributes['display'] == 'true';
-    final display = explicitDisplay || source.length > 76 || source.contains(r'\\begin{');
+    final display = explicitDisplay || source.length > 76;
     final style = textStyle ?? preferredStyle;
     final math = Math(
       source,

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../providers/app_settings_provider.dart';
 import '../../providers/auth_provider.dart';
 
@@ -172,6 +173,34 @@ class _DataControlsScreenState extends State<DataControlsScreen> {
       const Divider(),
       ListTile(leading: const Icon(Icons.delete_outline, color: Colors.red), title: const Text('Supprimer mon historique', style: TextStyle(color: Colors.red)), subtitle: const Text('Supprimer toutes les discussions enregistrées'), onTap: _busy ? null : _delete),
       if (_busy) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())),
+    ]),
+  );
+}
+
+
+class HelpSettingsScreen extends StatelessWidget {
+  const HelpSettingsScreen({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Aide et commentaires'), centerTitle: true, leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.pop())),
+    body: ListView(padding: const EdgeInsets.all(16), children: [
+      Text('Questions fréquentes', style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 10),
+      const Card(child: Column(children: [
+        ExpansionTile(title: Text('Comment démarrer une discussion ?'), children: [Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 16), child: Text('Écris ton exercice ou ta question dans le champ en bas de l’écran, puis appuie sur Envoyer.'))]),
+        ExpansionTile(title: Text('Comment retrouver mes anciennes discussions ?'), children: [Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 16), child: Text('Ouvre le menu latéral pour consulter et reprendre tes conversations enregistrées.'))]),
+        ExpansionTile(title: Text('Comment exporter ou supprimer mon historique ?'), children: [Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 16), child: Text('Va dans Paramètres, puis Contrôles des données. Tu peux exporter tes discussions ou supprimer tout ton historique.'))]),
+        ExpansionTile(title: Text('Pourquoi une formule ne s’affiche-t-elle pas ?'), children: [Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 16), child: Text('Vérifie que les délimiteurs LaTeX sont complets. Les formules prises en charge sont rendues automatiquement dans le chat.'))]),
+      ])),
+      const SizedBox(height: 20),
+      FilledButton.icon(
+        onPressed: () async {
+          final uri = Uri(scheme: 'mailto', path: 'support@exalab-ai.com', queryParameters: {'subject': 'Aide ExaLab'});
+          if (await canLaunchUrl(uri)) await launchUrl(uri);
+          else if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Aucune application e-mail disponible.')));
+        },
+        icon: const Icon(Icons.mail_outline), label: const Text('Contacter le support'),
+      ),
     ]),
   );
 }

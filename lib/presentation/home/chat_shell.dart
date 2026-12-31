@@ -9,7 +9,8 @@ import '../chat/chat_screen.dart';
 
 class ChatShell extends ConsumerStatefulWidget {
   final String email;
-  const ChatShell({super.key, this.email = ''});
+  final Widget? child;
+  const ChatShell({super.key, this.email = '', this.child});
 
   @override
   ConsumerState<ChatShell> createState() => _ChatShellState();
@@ -170,7 +171,7 @@ class _ChatShellState extends ConsumerState<ChatShell> {
                   child: TextField(
                     decoration: InputDecoration(
                       hintText: 'Rechercher', prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                      isDense: true, filled: true, fillColor: const Color(0xFFF4F4F5),
+                      isDense: true, filled: true, fillColor: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.72),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
                       contentPadding: const EdgeInsets.symmetric(vertical: 11),
                     ),
@@ -278,11 +279,18 @@ class _ChatShellState extends ConsumerState<ChatShell> {
           ),
         ],
         Expanded(
-          child: ChatScreen(
-            key: ValueKey(_chatEpoch),
-            onNewChat: _newChat,
-            onOpenMenu: wide ? null : () => _scaffoldKey.currentState?.openDrawer(),
-          ),
+          child: wide && child != null
+              ? Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1120),
+                    child: SizedBox.expand(child: child!),
+                  ),
+                )
+              : child ?? ChatScreen(
+                  key: ValueKey(_chatEpoch),
+                  onNewChat: _newChat,
+                  onOpenMenu: wide ? null : () => _scaffoldKey.currentState?.openDrawer(),
+                ),
         ),
       ]),
     );

@@ -39,6 +39,64 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _scrollController = ScrollController();
   final _inputController = TextEditingController();
   final List<File> _attachedFiles = [];
+  final Map<String, GlobalKey> _messageKeys = {};
+  bool _programmaticScroll = false;
+  bool _followStream = true;
+  bool _manualScrollLocked = false;
+  bool _showJumpButton = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_handleScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) _scrollController.jumpTo(0);
+    });
+  }
+
+  void _handleScroll() {
+    if (!_scrollController.hasClients) return;
+    final atBottom = _scrollController.position.extentAfter < 50;
+    if (!_programmaticScroll) {
+      _followStream = atBottom;
+      if (ref.read(chatIsLoadingProvider) && !atBottom) _manualScrollLocked = true;
+    }
+    final show = !atBottom && ref.read(chatMessagesProvider).isNotEmpty;
+    if (mounted && show != _showJumpButton) setState(() => _showJumpButton = show);
+  }
+
+  void _jumpToBottom() {
+    if (!_scrollController.hasClients) return;
+    _programmaticScroll = true;
+    _scrollController.animateTo(_scrollController.position.maxScrollExtent,
+      duration: const Duration(milliseconds: 260), curve: Curves.easeOut).whenComplete(() {
+        _programmaticScroll = false;
+        _followStream = true;
+        _manualScrollLocked = false;
+      });
+  }
+
+  void _anchorLatestAssistant(List<ChatMessage> messages) {
+    if (messages.isEmpty) return;
+    final assistant = messages.lastWhere((m) => m.role == MessageRole.assistant, orElse: () => messages.last);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _messageKeys[assistant.id]?.currentContext;
+      if (target == null) return;
+      _programmaticScroll = true;
+      Scrollable.ensureVisible(target, alignment: 0, duration: const Duration(milliseconds: 240)).whenComplete(() {
+        _programmaticScroll = false;
+        _followStream = false;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_handleScroll);
+    _scrollController.dispose();
+    _inputController.dispose();
+    super.dispose();
+  }
 
   Future<void> _ensureDraftSession() async {
     final user = ref.read(currentUserProvider);
@@ -60,7 +118,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     _inputController.clear();
     setState(() => _attachedFiles.clear());
-    _scrollToBottom();
+    _manualScrollLocked = false;
+    _followStream = true;
 
     try {
       await ref.read(chatMessagesProvider.notifier).sendMessage(
@@ -72,7 +131,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     } catch (e) {
       debugPrint('Error in _sendMessage: $e');
     }
-    _scrollToBottom();
   }
 
   Future<void> _pickFile() async {
@@ -103,15 +161,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   void _scrollToBottom() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 320),
-          curve: Curves.easeOutCubic,
-        );
-      }
-    });
+    if (_followStream && !_manualScrollLocked) _jumpToBottom();
   }
 
   void _openHistory(BuildContext context) { widget.onOpenMenu?.call(); }
@@ -136,7 +186,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final viewportWidth = MediaQuery.sizeOf(context).width;
     final isWide = viewportWidth >= 1024;
 
-    ref.listen(chatMessagesProvider, (_, __) => _scrollToBottom());
+    ref.listen<List<ChatMessage>>(chatMessagesProvider, (previous, next) {
+      if (previous == null || next.isEmpty) return;
+      final added = next.length - previous.length;
+      if (added >= 2) {
+        _manualScrollLocked = false;
+        _followStream = false;
+        _anchorLatestAssistant(next);
+      } else if (added == 1 && next.last.isLoading && next.last.content.isEmpty) {
+        _anchorLatestAssistant(next);
+      } else if (_followStream && !_manualScrollLocked) {
+        _scrollToBottom();
+      }
+    });
 
     return Scaffold(
       backgroundColor: const Color(0xFFF7F7F8),

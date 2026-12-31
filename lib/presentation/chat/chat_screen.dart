@@ -499,6 +499,7 @@ class _ChatBubbleState extends State<_ChatBubble> {
                     IconButton(tooltip: 'J’aime', visualDensity: VisualDensity.compact, iconSize: 18, color: _reaction == 1 ? AppColors.primary : null, onPressed: () => setState(() => _reaction = _reaction == 1 ? 0 : 1), icon: const Icon(Icons.thumb_up_alt_outlined)),
                     IconButton(tooltip: 'Je n’aime pas', visualDensity: VisualDensity.compact, iconSize: 18, color: _reaction == -1 ? AppColors.primary : null, onPressed: () => setState(() => _reaction = _reaction == -1 ? 0 : -1), icon: const Icon(Icons.thumb_down_alt_outlined)),
                     IconButton(tooltip: 'Écouter', visualDensity: VisualDensity.compact, iconSize: 18, onPressed: _speak, icon: const Icon(Icons.volume_up_outlined)),
+                    IconButton(tooltip: 'Régénérer', visualDensity: VisualDensity.compact, iconSize: 18, onPressed: widget.onResend, icon: const Icon(Icons.refresh_rounded)),
                   ],
                   IconButton(tooltip: 'Partager', visualDensity: VisualDensity.compact, iconSize: 18, onPressed: _share, icon: const Icon(Icons.share_outlined)),
                   PopupMenuButton<String>(

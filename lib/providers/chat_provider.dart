@@ -61,6 +61,8 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
 
   Future<void> loadSession(String sessionId) async {
     if (_supabase.currentUser == null) return;
+    _sessionGeneration++;
+    _sessionCreation = null;
     _sessionId = sessionId;
     _sessionIsPersisted = true;
     final messages = await _supabase.getChatMessages(sessionId);

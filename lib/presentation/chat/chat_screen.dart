@@ -458,7 +458,24 @@ class _ChatBubbleState extends State<_ChatBubble> {
   }
 
   Future<void> _speak() async {
-    await _tts.setLanguage(widget.voice.startsWith('English') ? 'en-US' : 'fr-FR');
+    final locale = widget.voice.startsWith('English') ? 'en-US' : 'fr-FR';
+    await _tts.setLanguage(locale);
+    final preferredGender = widget.voice.contains('Masculine') || widget.voice.contains('Male') ? 'male' : 'female';
+    try {
+      final availableVoices = await _tts.getVoices;
+      for (final item in availableVoices) {
+        if (item is Map) {
+          final voiceName = (item['name'] ?? '').toString().toLowerCase();
+          final voiceLocale = (item['locale'] ?? '').toString();
+          if (voiceLocale.toLowerCase().startsWith(locale.toLowerCase()) && voiceName.contains(preferredGender)) {
+            await _tts.setVoice(Map<String, String>.from(item));
+            break;
+          }
+        }
+      }
+    } catch (_) {
+      // Keep the platform default voice when enumeration is unavailable.
+    }
     await _tts.setSpeechRate(0.48);
     await _tts.speak(widget.message.content);
   }

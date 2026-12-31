@@ -531,9 +531,9 @@ class _ChatBubbleState extends State<_ChatBubble> {
 
 String _normalizeMathDelimiters(String input) {
   var value = input
-      .replaceAllMapped(RegExp(r'\\\\\\((.*?)\\\\\\)', dotAll: true), (m) => '\\$${m[1]}\\$')
-      .replaceAllMapped(RegExp(r'\\\\\\[(.*?)\\\\\\]', dotAll: true), (m) => '\\$\\$${m[1]}\\$\\$');
-  final delimiterCount = RegExp(r'(?<!\\\\)\\$').allMatches(value).length;
+      .replaceAllMapped(RegExp(r'\\\((.*?)\\\)', dotAll: true), (m) => r'$' + m[1]! + r'$')
+      .replaceAllMapped(RegExp(r'\\\[(.*?)\\\]', dotAll: true), (m) => r'$$' + m[1]! + r'$$');
+  final delimiterCount = RegExp(r'(?<!\\)\\$').allMatches(value).length;
   if (delimiterCount.isOdd) {
     final index = value.lastIndexOf(r'$');
     if (index >= 0) value = value.replaceRange(index, index + 1, r'\\$');

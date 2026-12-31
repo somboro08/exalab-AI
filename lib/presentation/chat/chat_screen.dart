@@ -46,6 +46,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   bool _followStream = true;
   bool _manualScrollLocked = false;
   bool _showJumpButton = false;
+  bool _muted = false;
 
   @override
   void initState() {
@@ -243,6 +244,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: _muted ? 'Activer le son' : 'Couper le son',
+            onPressed: () => setState(() => _muted = !_muted),
+            icon: Icon(_muted ? Icons.volume_off_rounded : Icons.volume_up_rounded),
+          ),
           TextButton.icon(
             onPressed: _startNewChat,
             icon: const Icon(Icons.add_rounded, size: 18),
@@ -288,6 +294,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           key: ValueKey(msg.id),
                           isWide: isWide,
                           voice: appSettings.voice,
+                          muted: _muted,
                           onSplit: () => _splitMessage(msg.content),
                           onResend: () => _resendMessage(msg.content),
                         ),
@@ -428,6 +435,7 @@ class _ChatBubble extends StatefulWidget {
   final VoidCallback? onSplit;
   final VoidCallback? onResend;
   final String voice;
+  final bool muted;
 
   const _ChatBubble({
     super.key,
@@ -436,6 +444,7 @@ class _ChatBubble extends StatefulWidget {
     this.onSplit,
     this.onResend,
     this.voice = 'Française — Féminine',
+    this.muted = false,
   });
 
   @override
@@ -458,6 +467,7 @@ class _ChatBubbleState extends State<_ChatBubble> {
   }
 
   Future<void> _speak() async {
+    if (widget.muted) return;
     final locale = widget.voice.startsWith('English') ? 'en-US' : 'fr-FR';
     await _tts.setLanguage(locale);
     final preferredGender = widget.voice.contains('Masculine') || widget.voice.contains('Male') ? 'male' : 'female';

@@ -347,6 +347,14 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
   void cancelGeneration() {
     _gemini.cancelStream();
     _isLoading = false;
+    if (state.isNotEmpty && state.last.role == MessageRole.assistant && state.last.isLoading) {
+      final last = state.last;
+      state = [...state.take(state.length - 1), ChatMessage(
+        id: last.id, sessionId: last.sessionId, role: last.role,
+        content: last.content, attachments: last.attachments,
+        createdAt: last.createdAt, isLoading: false,
+      )];
+    }
   }
 
   void clearSession() {

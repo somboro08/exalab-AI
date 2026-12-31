@@ -280,9 +280,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     })(),
                     isWide: isWide,
                   )
-                : ListView.builder(
+                : Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 800),
+                      child: ListView.builder(
                     controller: _scrollController,
-                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: isWide ? 20 : 12),
+                    padding: EdgeInsets.symmetric(horizontal: isWide ? 24 : 16, vertical: isWide ? 20 : 12),
                     itemCount: messages.length,
                     itemBuilder: (ctx, i) {
                       final msg = messages[i];
@@ -300,6 +303,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         ),
                       );
                     },
+                  ),
+                    ),
                   ),
                 ),
                 if (_showJumpButton)
@@ -319,7 +324,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           if (_attachedFiles.isNotEmpty)
             Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 980),
+                constraints: const BoxConstraints(maxWidth: 800),
                 child: Container(
                   height: 56,
                   color: Theme.of(context).colorScheme.surface,
@@ -511,11 +516,13 @@ class _ChatBubbleState extends State<_ChatBubble> {
       padding: const EdgeInsets.only(bottom: 12),
       child: Align(
         alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
-        child: Column(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: isUser ? 600 : 800),
+          child: Column(
           crossAxisAlignment: isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
             Container(
-              width: double.infinity,
+              width: isUser ? null : double.infinity,
               padding: EdgeInsets.symmetric(horizontal: isUser ? 12 : 4, vertical: isUser ? 10 : 4),
               decoration: isUser ? BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(18)) : null,
               child: Column(
@@ -562,6 +569,7 @@ class _ChatBubbleState extends State<_ChatBubble> {
               ),
             ),
           ],
+        ),
         ),
       ),
     );
@@ -908,7 +916,7 @@ class _GrokInputBarState extends State<_GrokInputBar> {
       decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: double.infinity),
+          constraints: const BoxConstraints(maxWidth: 800),
           child: AnimatedSize(
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,

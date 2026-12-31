@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Build Flutter Web with the same SDK version used by CI.
-FROM ghcr.io/cirruslabs/flutter:3.35.0 AS build
+FROM ghcr.io/cirruslabs/flutter:3.50.4 AS build
 
 WORKDIR /app
 

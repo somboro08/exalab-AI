@@ -869,37 +869,41 @@ class _GrokInputBarState extends State<_GrokInputBar> {
   }
 
   Future<void> _showAttachments() async {
+    final desktop = MediaQuery.sizeOf(context).width >= 1024;
+    if (desktop) {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => Dialog(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 8, 20, 12),
+                  child: Align(alignment: Alignment.centerLeft, child: Text('Ajouter à votre message', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16))),
+                ),
+                ListTile(leading: const Icon(Icons.photo_camera_outlined), title: const Text('Ouvrir la caméra'), onTap: () { Navigator.pop(dialogContext); widget.onPickImage(camera: true); }),
+                ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Ouvrir la galerie'), onTap: () { Navigator.pop(dialogContext); widget.onPickImage(camera: false); }),
+                ListTile(leading: const Icon(Icons.attach_file_rounded), title: const Text('Sélectionner un fichier'), onTap: () { Navigator.pop(dialogContext); widget.onPickFile(); }),
+              ]),
+            ),
+          ),
+        ),
+      );
+      return;
+    }
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
       builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('Ajouter à votre message', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Ouvrir la caméra'),
-              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: true); },
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Ouvrir la galerie'),
-              onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: false); },
-            ),
-            ListTile(
-              leading: const Icon(Icons.attach_file_rounded),
-              title: const Text('Sélectionner un fichier'),
-              onTap: () { Navigator.pop(sheetContext); widget.onPickFile(); },
-            ),
-          ],
-        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Padding(padding: EdgeInsets.all(16), child: Text('Ajouter à votre message', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16))),
+          ListTile(leading: const Icon(Icons.photo_camera_outlined), title: const Text('Ouvrir la caméra'), onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: true); }),
+          ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Ouvrir la galerie'), onTap: () { Navigator.pop(sheetContext); widget.onPickImage(camera: false); }),
+          ListTile(leading: const Icon(Icons.attach_file_rounded), title: const Text('Sélectionner un fichier'), onTap: () { Navigator.pop(sheetContext); widget.onPickFile(); }),
+        ]),
       ),
     );
   }
@@ -942,6 +946,9 @@ class _GrokInputBarState extends State<_GrokInputBar> {
                     decoration: const InputDecoration(
                       hintText: 'Posez une question',
                       hintStyle: TextStyle(color: Color(0xFF929292), fontSize: 16),
+                      filled: true,
+                      fillColor: Color(0xFFF3F4F6),
+                      hoverColor: Colors.transparent,
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,

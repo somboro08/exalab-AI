@@ -34,7 +34,7 @@ class KatexMarkdownElementBuilder extends MarkdownElementBuilder {
       child: math,
     );
 
-    if (!display && !isBlock) {
+    if (!isBlock) {
       return Text.rich(TextSpan(children: [
         WidgetSpan(alignment: PlaceholderAlignment.middle, child: scrollable),
       ]));

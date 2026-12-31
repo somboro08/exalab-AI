@@ -359,6 +359,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             hasAttachments: _attachedFiles.isNotEmpty,
             onAttachRecorded: (file) => setState(() => _attachedFiles.add(file)),
             onStop: () => ref.read(chatMessagesProvider.notifier).cancelGeneration(),
+            onStop: () => ref.read(chatMessagesProvider.notifier).cancelGeneration(),
           ),
         ],
       ),
@@ -747,6 +748,7 @@ class _GrokInputBar extends StatefulWidget {
   final bool hasAttachments;
   final ValueChanged<File> onAttachRecorded;
   final VoidCallback onStop;
+  final VoidCallback onStop;
 
   const _GrokInputBar({
     required this.controller,
@@ -911,6 +913,8 @@ class _GrokInputBarState extends State<_GrokInputBar> {
                           },
                         ),
                       const Spacer(),
+                      if (widget.isLoading)
+                        _ComposerButton(icon: Icons.stop_rounded, tooltip: 'Arrêter la génération', active: true, onTap: widget.onStop),
                       if (widget.isLoading)
                         _ComposerButton(icon: Icons.stop_rounded, tooltip: 'Arrêter la génération', active: true, onTap: widget.onStop),
                       if (widget.isLoading)

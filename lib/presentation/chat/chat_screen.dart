@@ -566,7 +566,7 @@ class _MessageContent extends StatelessWidget {
       selectable: true,
       onTapLink: _onTapLink,
       builders: {
-        'latex': LatexElementBuilder(
+        'latex': KatexMarkdownElementBuilder(
           textStyle: TextStyle(
             color: textColor,
             fontWeight: FontWeight.w500,
@@ -825,7 +825,7 @@ class _GrokInputBarState extends State<_GrokInputBar> {
   Future<void> _showAttachments() async {
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -982,12 +982,12 @@ class _ComposerButton extends StatelessWidget {
   Widget build(BuildContext context) => Tooltip(
     message: tooltip,
     child: Material(
-      color: active ? const Color(0xFFFFE5E5) : const Color(0xFFEFEFEF),
+      color: active ? const Color(0xFFFFE5E5) : Theme.of(context).colorScheme.surfaceContainerHighest,
       shape: const CircleBorder(),
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: onTap,
-        child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 22, color: active ? const Color(0xFFD93025) : const Color(0xFF333333))),
+        child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 22, color: active ? const Color(0xFFD93025) : Theme.of(context).colorScheme.onSurface)),
       ),
     ),
   );

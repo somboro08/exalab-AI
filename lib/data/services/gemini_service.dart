@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -128,6 +129,12 @@ Tu peux aussi répondre aux questions de cours et expliquer une notion avec un e
   }) async* {
     final client = Supabase.instance.client;
     final session = client.auth.currentSession;
+    final supabaseUrl = dotenv.isInitialized
+        ? dotenv.get('SUPABASE_URL', fallback: const String.fromEnvironment('SUPABASE_URL'))
+        : const String.fromEnvironment('SUPABASE_URL');
+    final supabaseAnonKey = dotenv.isInitialized
+        ? dotenv.get('SUPABASE_ANON_KEY', fallback: const String.fromEnvironment('SUPABASE_ANON_KEY'))
+        : const String.fromEnvironment('SUPABASE_ANON_KEY');
     if (session == null) {
       yield 'Connecte-toi pour envoyer un message.';
       return;
@@ -145,11 +152,11 @@ Tu peux aussi répondre aux questions de cours et expliquer une notion avec un e
           }
         }
       }
-      final request = http.Request('POST', Uri.parse('${client.supabaseUrl}/functions/v1/math-agent'));
+      final request = http.Request('POST', Uri.parse('$supabaseUrl/functions/v1/math-agent'));
       request.headers.addAll({
         'Content-Type': 'application/json',
         'Accept': 'text/event-stream',
-        'apikey': client.supabaseKey,
+        'apikey': supabaseAnonKey,
         'Authorization': 'Bearer ${session.accessToken}',
       });
       request.body = jsonEncode({

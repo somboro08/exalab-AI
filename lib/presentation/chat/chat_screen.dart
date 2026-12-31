@@ -166,7 +166,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (_followStream && !_manualScrollLocked) _jumpToBottom();
   }
 
-  void _openHistory(BuildContext context) { widget.onOpenMenu?.call(); }
+  void _openHistory(BuildContext context) {
+    final callback = widget.onOpenMenu;
+    if (callback != null) {
+      callback();
+      return;
+    }
+    // When ChatScreen is rendered inside ChatShell's ShellRoute, the state
+    // context is above this page's Scaffold and resolves the outer drawer.
+    Scaffold.maybeOf(context)?.openDrawer();
+  }
 
   void _splitMessage(String content) {
     _startNewChat();
@@ -952,7 +961,9 @@ class _GrokInputBarState extends State<_GrokInputBar> {
                       hintText: 'Posez une question',
                       hintStyle: TextStyle(color: Color(0xFF929292), fontSize: 16),
                       filled: true,
-                      fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      fillColor: Theme.of(context).brightness == Brightness.dark
+                          ? const Color(0xFF292B30)
+                          : const Color(0xFFF3F4F6),
                       hoverColor: Colors.transparent,
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
@@ -972,7 +983,7 @@ class _GrokInputBarState extends State<_GrokInputBar> {
                   const SizedBox(height: 7),
                   Row(
                     children: [
-                      _ComposerButton(icon: Icons.add_rounded, tooltip: 'Ajouter', onTap: _showAttachments),
+                      _ComposerButton(icon: Icons.add_rounded, tooltip: 'Ajouter', onTap: _showAttachments, themed: true),
                       const SizedBox(width: 8),
                       if (_expanded)
                         _ComposerButton(
@@ -995,6 +1006,7 @@ class _GrokInputBarState extends State<_GrokInputBar> {
                         icon: _recording ? Icons.stop_rounded : Icons.mic_none_rounded,
                         tooltip: _recording ? 'Arrêter l’enregistrement' : 'Enregistrer un audio',
                         active: _recording,
+                        themed: true,
                         onTap: _toggleRecording,
                       ),
                       const SizedBox(width: 8),
@@ -1034,18 +1046,35 @@ class _ComposerButton extends StatelessWidget {
   final String tooltip;
   final VoidCallback onTap;
   final bool active;
-  const _ComposerButton({required this.icon, required this.tooltip, required this.onTap, this.active = false});
+  final bool themed;
+  const _ComposerButton({required this.icon, required this.tooltip, required this.onTap, this.active = false, this.themed = false});
 
   @override
   Widget build(BuildContext context) => Tooltip(
     message: tooltip,
     child: Material(
-      color: active ? const Color(0xFFFFE5E5) : Theme.of(context).colorScheme.surfaceContainerHighest,
+      color: active
+          ? const Color(0xFFFFE5E5)
+          : themed
+              ? Theme.of(context).colorScheme.primary
+              : Theme.of(context).colorScheme.surfaceContainerHighest,
       shape: const CircleBorder(),
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: onTap,
-        child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 22, color: active ? const Color(0xFFD93025) : Theme.of(context).colorScheme.onSurface)),
+        child: SizedBox(
+          width: 42,
+          height: 42,
+          child: Icon(
+            icon,
+            size: 22,
+            color: active
+                ? const Color(0xFFD93025)
+                : themed
+                    ? Theme.of(context).colorScheme.onPrimary
+                    : Theme.of(context).colorScheme.onSurface,
+          ),
+        ),
       ),
     ),
   );

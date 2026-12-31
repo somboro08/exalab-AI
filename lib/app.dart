@@ -9,9 +9,9 @@ class ExaLabApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(appSettingsProvider);
-    final base = AppTheme.light;
+    final base = AppTheme.light.copyWith(colorScheme: ColorScheme.fromSeed(seedColor: Color(settings.accentColor), brightness: Brightness.light));
     final dark = ThemeData.dark(useMaterial3: true).copyWith(
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF6658D3), brightness: Brightness.dark),
+      colorScheme: ColorScheme.fromSeed(seedColor: Color(settings.accentColor), brightness: Brightness.dark),
       scaffoldBackgroundColor: const Color(0xFF111214),
       cardColor: const Color(0xFF202226),
       appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF17181B), foregroundColor: Colors.white, elevation: 0, centerTitle: true),

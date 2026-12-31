@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:katex/katex.dart';
+import 'package:flutter_math_fork/flutter_math.dart' as flutter_math;
 import 'package:markdown/markdown.dart' as md;
 
 /// KaTeX-backed renderer for the latex nodes emitted by flutter_markdown_latex.
@@ -23,9 +24,12 @@ class KatexMarkdownElementBuilder extends MarkdownElementBuilder {
       fontSize: style?.fontSize ?? 15.5,
       color: style?.color ?? Colors.black87,
       throwOnError: false,
-      onError: (context, error) => const Text(
-        'Formule non prise en charge',
-        style: TextStyle(fontSize: 12, color: Colors.grey, fontStyle: FontStyle.italic),
+      // KaTeX ne connaît pas toutes les commandes LaTeX : on essaie un second moteur.
+      onError: (context, error) => _FlutterMathFallback(
+        source: source,
+        display: display,
+        color: style?.color ?? Colors.black87,
+        fontSize: style?.fontSize ?? 15.5,
       ),
     );
     final scrollable = SingleChildScrollView(
@@ -42,6 +46,45 @@ class KatexMarkdownElementBuilder extends MarkdownElementBuilder {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Align(alignment: Alignment.center, child: scrollable),
+    );
+  }
+}
+
+
+/// Second moteur de rendu utilisé lorsque KaTeX échoue.
+/// Si ce moteur échoue également, le LaTeX brut reste visible.
+class _FlutterMathFallback extends StatelessWidget {
+  final String source;
+  final bool display;
+  final Color color;
+  final double fontSize;
+
+  const _FlutterMathFallback({
+    required this.source,
+    required this.display,
+    required this.color,
+    required this.fontSize,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return flutter_math.Math.tex(
+      source,
+      mathStyle: display
+          ? flutter_math.MathStyle.display
+          : flutter_math.MathStyle.text,
+      textStyle: TextStyle(
+        color: color,
+        fontSize: fontSize,
+      ),
+      onErrorFallback: (error) => SelectableText(
+        source,
+        style: TextStyle(
+          color: color,
+          fontSize: fontSize,
+          fontFamily: 'monospace',
+        ),
+      ),
     );
   }
 }

@@ -254,7 +254,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       body: Column(
         children: [
           Expanded(
-            child: messages.isEmpty
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: messages.isEmpty
                 ? _WelcomePanel(
                     name: (() {
                       final user = ref.watch(currentUserProvider);
@@ -270,29 +273,39 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     })(),
                     isWide: isWide,
                   )
-                : Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 980),
-                      child: ListView.builder(
-                        controller: _scrollController,
-                        padding: EdgeInsets.symmetric(
-                          horizontal: isWide ? 28 : 12,
-                          vertical: isWide ? 20 : 12,
+                : ListView.builder(
+                    controller: _scrollController,
+                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: isWide ? 20 : 12),
+                    itemCount: messages.length,
+                    itemBuilder: (ctx, i) {
+                      final msg = messages[i];
+                      final messageKey = _messageKeys.putIfAbsent(msg.id, () => GlobalKey());
+                      return KeyedSubtree(
+                        key: messageKey,
+                        child: _ChatBubble(
+                          message: msg,
+                          key: ValueKey(msg.id),
+                          isWide: isWide,
+                          onSplit: () => _splitMessage(msg.content),
+                          onResend: () => _resendMessage(msg.content),
                         ),
-                        itemCount: messages.length,
-                        itemBuilder: (ctx, i) {
-                          final msg = messages[i];
-                          return _ChatBubble(
-                            message: msg,
-                            key: ValueKey(msg.id),
-                            isWide: isWide,
-                            onSplit: () => _splitMessage(msg.content),
-                            onResend: () => _resendMessage(msg.content),
-                          );
-                        },
-                      ),
+                      );
+                    },
+                  ),
+                ),
+                if (_showJumpButton)
+                  Positioned(
+                    right: 16, bottom: 16,
+                    child: FloatingActionButton.small(
+                      heroTag: 'chat-jump-bottom',
+                      onPressed: _jumpToBottom,
+                      backgroundColor: Colors.white,
+                      foregroundColor: Colors.black,
+                      child: const Icon(Icons.keyboard_arrow_down_rounded),
                     ),
                   ),
+              ],
+            ),
           ),
           if (_attachedFiles.isNotEmpty)
             Center(

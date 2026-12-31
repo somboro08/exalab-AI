@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../providers/app_settings_provider.dart';
 import '../../providers/auth_provider.dart';
 
@@ -194,12 +193,8 @@ class HelpSettingsScreen extends StatelessWidget {
       ])),
       const SizedBox(height: 20),
       FilledButton.icon(
-        onPressed: () async {
-          final uri = Uri(scheme: 'mailto', path: 'support@exalab-ai.com', queryParameters: {'subject': 'Aide ExaLab'});
-          if (await canLaunchUrl(uri)) await launchUrl(uri);
-          else if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Aucune application e-mail disponible.')));
-        },
-        icon: const Icon(Icons.mail_outline), label: const Text('Contacter le support'),
+        onPressed: () => Share.share('Bonjour, je souhaite faire un retour sur ExaLab :\\n\\n', subject: 'Aide et commentaires ExaLab'),
+        icon: const Icon(Icons.feedback_outlined), label: const Text('Partager un commentaire'),
       ),
     ]),
   );

@@ -237,13 +237,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     fontSize: 16,
                   ),
                 ),
-                Text(
-                  'Agent IA de mathématiques',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: AppColors.primaryMid,
-                    fontSize: 12,
-                  ),
-                ),
               ],
             ),
           ],
@@ -460,25 +453,27 @@ class _ChatBubbleState extends State<_ChatBubble> {
   Widget build(BuildContext context) {
     final message = widget.message;
     final isUser = message.isUser;
-    if (message.isLoading) {
+    if (message.isLoading && message.content.isEmpty) {
       return const _ThinkingIndicator().animate().fadeIn(duration: 300.ms).slideY(begin: 0.05);
     }
     return Padding(
-      padding: EdgeInsets.only(bottom: 14, left: isUser ? (widget.isWide ? 80 : 40) : 0, right: isUser ? 0 : (widget.isWide ? 80 : 40)),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Align(
         alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
         child: Column(
           crossAxisAlignment: isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
             Container(
-              constraints: BoxConstraints(maxWidth: widget.isWide ? 720 : MediaQuery.of(context).size.width * 0.86),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: isUser ? AppColors.primary : Colors.white,
-                borderRadius: BorderRadius.circular(18),
-                boxShadow: isUser ? null : [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 2))],
+              width: double.infinity,
+              padding: EdgeInsets.symmetric(horizontal: isUser ? 12 : 4, vertical: isUser ? 10 : 4),
+              decoration: isUser ? BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(18)) : null,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _MessageContent(message: message, isUser: isUser),
+                  if (message.isLoading) const Text('▏', style: TextStyle(fontSize: 18, color: Color(0xFF777777))),
+                ],
               ),
-              child: _MessageContent(message: message, isUser: isUser),
             ).animate().fadeIn(duration: 280.ms, curve: Curves.easeOut).slideY(begin: 0.06, curve: Curves.easeOutCubic),
             Padding(
               padding: const EdgeInsets.only(top: 3, left: 4, right: 4),
@@ -603,14 +598,7 @@ class _MessageContent extends StatelessWidget {
           color: isUser ? Colors.white70 : AppColors.textSecondary,
           fontSize: 14.5,
         ),
-        blockquoteDecoration: BoxDecoration(
-          border: Border(
-            left: BorderSide(
-              color: isUser ? Colors.white38 : AppColors.primaryLight,
-              width: 3.5,
-            ),
-          ),
-        ),
+        blockquoteDecoration: const BoxDecoration(),
         h1: TextStyle(
           color: textColor,
           fontSize: 19,
@@ -848,7 +836,7 @@ class _GrokInputBarState extends State<_GrokInputBar> {
     final canSend = _hasText || widget.hasAttachments;
     return Container(
       padding: EdgeInsets.fromLTRB(
-        desktop ? 28 : 12, 10, desktop ? 28 : 12,
+        desktop ? 16 : 10, 8, desktop ? 16 : 10,
         MediaQuery.of(context).padding.bottom + (desktop ? 14 : 8),
       ),
       decoration: const BoxDecoration(
@@ -857,7 +845,7 @@ class _GrokInputBarState extends State<_GrokInputBar> {
       ),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 900),
+          constraints: const BoxConstraints(maxWidth: double.infinity),
           child: AnimatedSize(
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
@@ -865,10 +853,8 @@ class _GrokInputBarState extends State<_GrokInputBar> {
             child: Container(
               padding: const EdgeInsets.fromLTRB(8, 10, 8, 7),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8F8F8),
-                borderRadius: BorderRadius.circular(26),
-                border: Border.all(color: _focusNode.hasFocus ? const Color(0xFFE0E5F5) : const Color(0xFFF0F0F0)),
-                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.035), blurRadius: 18, offset: const Offset(0, 4))],
+                color: const Color(0xFFF3F4F6),
+                borderRadius: BorderRadius.circular(20),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,

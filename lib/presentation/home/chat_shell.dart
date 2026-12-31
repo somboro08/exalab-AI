@@ -90,7 +90,7 @@ class _ChatShellState extends ConsumerState<ChatShell> {
     child: Container(
       width: drawer ? 288 : (compact ? 72 : _sidebarWidth),
       height: double.infinity,
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       child: compact
           ? Column(
               children: [
@@ -248,7 +248,7 @@ class _ChatShellState extends ConsumerState<ChatShell> {
     final compact = wide && _sidebarCollapsed;
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: const Color(0xFFF7F7F8),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       drawer: wide ? null : Drawer(child: _sidebar(drawer: true, authenticated: authenticated)),
       body: Row(children: [
         if (wide) ...[
@@ -265,7 +265,7 @@ class _ChatShellState extends ConsumerState<ChatShell> {
               child: SizedBox(
                 width: 7,
                 child: Center(
-                  child: Container(width: 1, height: double.infinity, color: const Color(0xFFEAEAEA)),
+                  child: Container(width: 1, height: double.infinity, color: Theme.of(context).dividerColor),
                 ),
               ),
             ),

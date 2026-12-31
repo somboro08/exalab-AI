@@ -23,6 +23,6 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/settings/data', builder: (context, state) => const DataControlsScreen()),
     GoRoute(path: '/settings/customize', builder: (context, state) => const CustomizeSettingsScreen()),
     GoRoute(path: '/settings/legal', builder: (context, state) => const SettingsDetailScreen(title: 'Contrat de service', description: 'En utilisant ExaLab, vous vous engagez à utiliser le service dans le respect des lois applicables. Les réponses de l’agent IA sont fournies à titre éducatif et peuvent contenir des erreurs. Vérifiez les résultats importants et ne partagez pas de données personnelles sensibles.')),
-    GoRoute(path: '/settings/help', builder: (context, state) => const SettingsDetailScreen(title: 'Aide et commentaires', description: 'Pour obtenir de l’aide, décrivez votre problème et contactez l’équipe ExaLab via le canal de support de votre établissement.')),
+    GoRoute(path: '/settings/help', builder: (context, state) => const HelpSettingsScreen()),
   ],
 );

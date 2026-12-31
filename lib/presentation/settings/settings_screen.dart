@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../providers/app_settings_provider.dart';
 import '../../providers/auth_provider.dart';
@@ -9,7 +11,7 @@ class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final settings = ref.watch(appSettingsProvider);
+    final s = ref.watch(appSettingsProvider);
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     Future<void> choose(String title, List<String> options, String selected, ValueChanged<String> save) async {
       await showModalBottomSheet<void>(context: context, showDragHandle: true, builder: (sheet) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -23,20 +25,28 @@ class SettingsScreen extends ConsumerWidget {
       Padding(padding: const EdgeInsets.fromLTRB(5, 0, 5, 8), child: Text(title.toUpperCase(), style: TextStyle(color: muted, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1))),
       Container(decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(18)), child: Column(children: children)),
     ]));
-    final appearance = settings.themeMode == ThemeMode.dark ? 'Sombre' : settings.themeMode == ThemeMode.light ? 'Lumière' : 'Système';
-    return Scaffold(backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF111214) : const Color(0xFFF5F5F7),
+    final appearance = s.themeMode == ThemeMode.dark ? 'Sombre' : s.themeMode == ThemeMode.light ? 'Lumière' : 'Système';
+    return Scaffold(
+      backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF111214) : const Color(0xFFF5F5F7),
       appBar: AppBar(title: const Text('Paramètres'), centerTitle: true, leading: IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () => context.pop())),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 18, 16, 32), children: [
-        section('Profil', [row(Icons.person_outline_rounded, 'Paramètres du compte', 'Profil et session', () => context.push('/settings/account')), row(Icons.database_outlined, 'Contrôles des données', 'Historique et confidentialité', () => context.push('/settings/data'))]),
+        section('Profil', [
+          row(Icons.person_outline_rounded, 'Paramètres du compte', 'Nom, e-mail et avatar', () => context.push('/settings/account')),
+          row(Icons.database_outlined, 'Contrôles des données', 'Exporter ou supprimer l’historique', () => context.push('/settings/data')),
+        ]),
         section('App', [
-          row(Icons.language_rounded, 'Langue', settings.language, () => choose('Langue de l’application', ['Français','English','Español','Português'], settings.language, (v) => ref.read(appSettingsProvider.notifier).setLanguage(v))),
+          row(Icons.language_rounded, 'Langue', s.language, () => choose('Langue de l’application', ['Français','English','Español','Português'], s.language, (v) => ref.read(appSettingsProvider.notifier).setLanguage(v))),
           row(Icons.dark_mode_outlined, 'Apparence', appearance, () => choose('Apparence', ['Lumière','Sombre','Système'], appearance, (v) => ref.read(appSettingsProvider.notifier).setTheme(v == 'Sombre' ? ThemeMode.dark : v == 'Lumière' ? ThemeMode.light : ThemeMode.system))),
-          Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Taille de la police'), Slider(value: settings.fontScale, min: .85, max: 1.25, divisions: 4, onChanged: (v) => ref.read(appSettingsProvider.notifier).setFontScale(v))])),
-          row(Icons.auto_awesome_outlined, 'Personnalisation', 'Préférences visuelles', () => context.push('/settings/customize')),
+          Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Taille de la police'),
+            Slider(value: s.fontScale, min: .85, max: 1.25, divisions: 4, label: s.fontScale <= .9 ? 'Petite' : s.fontScale >= 1.2 ? 'Grande' : 'Moyenne', onChanged: (v) => ref.read(appSettingsProvider.notifier).setFontScale(v)),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: const [Text('Petite', style: TextStyle(fontSize: 11)), Text('Moyenne', style: TextStyle(fontSize: 11)), Text('Grande', style: TextStyle(fontSize: 11))]),
+          ])),
+          row(Icons.auto_awesome_outlined, 'Personnalisation', 'Couleur d’accent et identité', () => context.push('/settings/customize')),
         ]),
         section('Audio', [
-          row(Icons.mic_none_rounded, 'Langue principale', 'Utiliser la langue de l’application', () => choose('Langue de saisie vocale', ['Langue de l’application','Français','English'], 'Langue de l’application', (_) {})),
-          row(Icons.volume_up_outlined, 'Voix', 'Voix de synthèse', () => choose('Voix', ['Française — Féminine','Française — Masculine','Anglaise'], 'Française — Féminine', (_) {})),
+          row(Icons.mic_none_rounded, 'Langue principale', s.audioLanguage, () => choose('Langue de saisie vocale', ['Langue de l’application','Français','English','Español','Português'], s.audioLanguage, (v) => ref.read(appSettingsProvider.notifier).setAudioLanguage(v))),
+          row(Icons.volume_up_outlined, 'Voix', s.voice, () => choose('Voix de synthèse', ['Française — Féminine','Française — Masculine','English — Female','English — Male'], s.voice, (v) => ref.read(appSettingsProvider.notifier).setVoice(v))),
           Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), child: Text('Sélectionnez la langue principale que vous utilisez pour la saisie vocale afin d’obtenir de meilleurs résultats de reconnaissance.', style: TextStyle(color: muted, fontSize: 12, height: 1.45))),
         ]),
         section('À propos', [
@@ -44,7 +54,8 @@ class SettingsScreen extends ConsumerWidget {
           row(Icons.description_outlined, 'Contrat de service', '', () => context.push('/settings/legal')),
         ]),
         section('Assistance', [row(Icons.help_outline_rounded, 'Aide et commentaires', 'FAQ et assistance', () => context.push('/settings/help'))]),
-      ]));
+      ]),
+    );
   }
 }
 
@@ -55,19 +66,132 @@ class SettingsDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: Text(title), centerTitle: true, leading: IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () => context.pop())), body: Center(child: Padding(padding: const EdgeInsets.all(28), child: Text(description, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyLarge))));
 }
 
-class AccountSettingsScreen extends ConsumerWidget {
+class AccountSettingsScreen extends ConsumerStatefulWidget {
   const AccountSettingsScreen({super.key});
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AccountSettingsScreen> createState() => _AccountSettingsScreenState();
+}
+class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
+  late final TextEditingController _name;
+  late final TextEditingController _email;
+  late final TextEditingController _avatar;
+  bool _saving = false;
+  @override
+  void initState() {
+    super.initState();
+    final user = Supabase.instance.client.auth.currentUser;
+    _name = TextEditingController(text: user?.userMetadata?['full_name']?.toString() ?? user?.userMetadata?['name']?.toString() ?? '');
+    _email = TextEditingController(text: user?.email ?? '');
+    _avatar = TextEditingController(text: user?.userMetadata?['avatar_url']?.toString() ?? '');
+  }
+  @override
+  void dispose() { _name.dispose(); _email.dispose(); _avatar.dispose(); super.dispose(); }
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    try {
+      await Supabase.instance.client.auth.updateUser(UserAttributes(
+        email: _email.text.trim().isEmpty ? null : _email.text.trim(),
+        data: {'full_name': _name.text.trim(), 'avatar_url': _avatar.text.trim()},
+      ));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profil mis à jour. Une confirmation peut être requise pour le nouvel e-mail.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Impossible de mettre à jour le profil : $e')));
+    } finally { if (mounted) setState(() => _saving = false); }
+  }
+  @override
+  Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
-    return Scaffold(appBar: AppBar(title: const Text('Paramètres du compte'), leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.pop())), body: ListView(padding: const EdgeInsets.all(20), children: [
-      CircleAvatar(radius: 34, child: Text(user?.email?.isNotEmpty == true ? user!.email![0].toUpperCase() : 'E')),
+    return Scaffold(appBar: AppBar(title: const Text('Paramètres du compte'), centerTitle: true, leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.pop())),
+      body: ListView(padding: const EdgeInsets.all(20), children: [
+        Center(child: CircleAvatar(radius: 38, backgroundImage: _avatar.text.startsWith('http') ? NetworkImage(_avatar.text) : null, child: !_avatar.text.startsWith('http') ? Text(_name.text.isNotEmpty ? _name.text[0].toUpperCase() : (user?.email?.isNotEmpty == true ? user!.email![0].toUpperCase() : 'E'), style: const TextStyle(fontSize: 24)) : null)),
+        const SizedBox(height: 20),
+        TextField(controller: _name, decoration: const InputDecoration(labelText: 'Nom complet')),
+        const SizedBox(height: 12),
+        TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Adresse e-mail')),
+        const SizedBox(height: 12),
+        TextField(controller: _avatar, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'URL de l’avatar', hintText: 'https://…')),
+        const SizedBox(height: 20),
+        FilledButton(onPressed: _saving ? null : _save, child: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Enregistrer les modifications')),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(onPressed: () async { await Supabase.instance.client.auth.signOut(); if (mounted) context.go('/auth'); }, icon: const Icon(Icons.logout), label: const Text('Se déconnecter')),
+      ]));
+  }
+}
+
+class DataControlsScreen extends StatefulWidget {
+  const DataControlsScreen({super.key});
+  @override
+  State<DataControlsScreen> createState() => _DataControlsScreenState();
+}
+class _DataControlsScreenState extends State<DataControlsScreen> {
+  bool _busy = false;
+  Future<void> _export() async {
+    setState(() => _busy = true);
+    try {
+      final client = Supabase.instance.client;
+      final user = client.auth.currentUser;
+      if (user == null) throw Exception('Connectez-vous pour exporter vos données.');
+      final sessions = await client.from('chat_sessions').select().eq('user_id', user.id).order('created_at');
+      final ids = sessions.map((e) => e['id'].toString()).toList();
+      final messages = ids.isEmpty ? <Map<String,dynamic>>[] : await client.from('chat_messages').select().inFilter('session_id', ids).order('created_at');
+      await Share.share(jsonEncode({'exported_at': DateTime.now().toIso8601String(), 'chat_sessions': sessions, 'chat_messages': messages}), subject: 'Export des données ExaLab');
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Export impossible : $e')));
+    } finally { if (mounted) setState(() => _busy = false); }
+  }
+  Future<void> _delete() async {
+    final confirm = await showDialog<bool>(context: context, builder: (d) => AlertDialog(
+      title: const Text('Supprimer tout l’historique ?'),
+      content: const Text('Cette action supprimera définitivement vos discussions et leurs messages. Elle ne peut pas être annulée.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')), FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Supprimer'))],
+    ));
+    if (confirm != true) return;
+    setState(() => _busy = true);
+    try {
+      final client = Supabase.instance.client;
+      final user = client.auth.currentUser;
+      if (user == null) throw Exception('Connectez-vous pour gérer vos données.');
+      final sessions = await client.from('chat_sessions').select('id').eq('user_id', user.id);
+      final ids = sessions.map((e) => e['id'].toString()).toList();
+      if (ids.isNotEmpty) {
+        await client.from('chat_messages').delete().inFilter('session_id', ids);
+        await client.from('chat_sessions').delete().eq('user_id', user.id);
+      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Historique supprimé.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Suppression impossible : $e')));
+    } finally { if (mounted) setState(() => _busy = false); }
+  }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Contrôles des données'), centerTitle: true, leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.pop())),
+    body: ListView(padding: const EdgeInsets.all(20), children: [
+      const Text('Vos conversations restent associées à votre compte ExaLab. Vous pouvez en exporter une copie ou supprimer l’intégralité de votre historique.'),
       const SizedBox(height: 20),
-      TextFormField(initialValue: user?.userMetadata?['full_name']?.toString() ?? '', decoration: const InputDecoration(labelText: 'Nom'), enabled: false),
-      const SizedBox(height: 12),
-      ListTile(title: const Text('Adresse e-mail'), subtitle: Text(user?.email ?? 'Non connecté')),
-      const SizedBox(height: 20),
-      FilledButton.tonal(onPressed: () async { await Supabase.instance.client.auth.signOut(); if (context.mounted) context.go('/auth'); }, child: const Text('Se déconnecter')),
-    ]));
+      ListTile(leading: const Icon(Icons.download_outlined), title: const Text('Exporter mes données'), subtitle: const Text('Partager un fichier JSON de vos discussions'), onTap: _busy ? null : _export),
+      const Divider(),
+      ListTile(leading: const Icon(Icons.delete_outline, color: Colors.red), title: const Text('Supprimer mon historique', style: TextStyle(color: Colors.red)), subtitle: const Text('Supprimer toutes les discussions enregistrées'), onTap: _busy ? null : _delete),
+      if (_busy) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())),
+    ]),
+  );
+}
+
+class CustomizeSettingsScreen extends ConsumerWidget {
+  const CustomizeSettingsScreen({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(appSettingsProvider);
+    const colors = [0xFF6658D3, 0xFF2563EB, 0xFF0F9D78, 0xFFE07835, 0xFFCC4778, 0xFF475569];
+    return Scaffold(appBar: AppBar(title: const Text('Personnalisation'), centerTitle: true, leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.pop())),
+      body: ListView(padding: const EdgeInsets.all(20), children: [
+        const Text('Couleur d’accent', style: TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 16),
+        Wrap(spacing: 14, runSpacing: 14, children: colors.map((c) => InkWell(
+          onTap: () => ref.read(appSettingsProvider.notifier).setAccentColor(c),
+          child: CircleAvatar(radius: 23, backgroundColor: Color(c), child: settings.accentColor == c ? const Icon(Icons.check, color: Colors.white) : null),
+        )).toList()),
+        const SizedBox(height: 28),
+        const ListTile(leading: Icon(Icons.auto_awesome), title: Text('Avatar de l’IA'), subtitle: Text('ExaLab utilise actuellement son identité visuelle par défaut.')),
+      ]));
   }
 }

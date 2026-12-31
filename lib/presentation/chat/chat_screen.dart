@@ -16,6 +16,7 @@ import 'package:record/record.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_markdown_latex/flutter_markdown_latex.dart';
+import 'widgets/katex_markdown_builder.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/app_colors.dart';
@@ -553,7 +554,7 @@ class _MessageContent extends StatelessWidget {
       selectable: true,
       onTapLink: _onTapLink,
       builders: {
-        'latex': LatexElementBuilder(
+        'latex': KatexMarkdownElementBuilder(
           textStyle: TextStyle(
             color: textColor,
             fontWeight: FontWeight.w500,

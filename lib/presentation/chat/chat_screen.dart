@@ -573,8 +573,8 @@ String _normalizeMathDelimiters(String input) {
       .replaceAllMapped(RegExp(r'\\\((.*?)\\\)', dotAll: true), (m) => r'$' + m[1].toString() + r'$')
       .replaceAllMapped(RegExp(r'\\\[(.*?)\\\]', dotAll: true), (m) => r'$$' + m[1].toString() + r'$$');
   value = value.replaceAllMapped(
-    RegExp(r'(?<![$])[$]([^$\\n]{77,})[$](?![$])'),
-    (m) => '\\n$\\n' + m[1].toString() + '\\n$\\n',
+    RegExp(r'(?<![$])[$]([^$\n]{77,})[$](?![$])'),
+    (m) => '\n$\n' + m[1].toString() + '\n$\n',
   );
   return value;
 }

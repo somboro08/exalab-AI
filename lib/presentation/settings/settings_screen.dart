@@ -32,7 +32,7 @@ class SettingsScreen extends ConsumerWidget {
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 18, 16, 32), children: [
         section('Profil', [
           row(Icons.person_outline_rounded, 'Paramètres du compte', 'Nom, e-mail et avatar', () => context.push('/settings/account')),
-          row(Icons.database_outlined, 'Contrôles des données', 'Exporter ou supprimer l’historique', () => context.push('/settings/data')),
+          row(Icons.storage, 'Contrôles des données', 'Exporter ou supprimer l’historique', () => context.push('/settings/data')),
         ]),
         section('App', [
           row(Icons.language_rounded, 'Langue', s.language, () => choose('Langue de l’application', ['Français','English','Español','Português'], s.language, (v) => ref.read(appSettingsProvider.notifier).setLanguage(v))),

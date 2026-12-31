@@ -557,8 +557,9 @@ class _MessageContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textColor = isUser ? Colors.white : AppColors.textPrimary;
-    final linkColor = isUser ? Colors.white : AppColors.primary;
+    final theme = Theme.of(context);
+    final textColor = isUser ? Colors.white : theme.colorScheme.onSurface;
+    final linkColor = isUser ? Colors.white : theme.colorScheme.primary;
 
     return MarkdownBody(
       data: _normalizeMathDelimiters(message.content),
@@ -611,16 +612,16 @@ class _MessageContent extends StatelessWidget {
           fontWeight: FontWeight.w500,
         ),
         code: TextStyle(
-          backgroundColor: isUser ? Colors.white24 : const Color(0xFFF0F0F0),
-          color: isUser ? Colors.white : AppColors.primary,
+          backgroundColor: isUser ? Colors.white24 : theme.brightness == Brightness.dark ? const Color(0xFF303238) : const Color(0xFFF0F0F0),
+          color: isUser ? Colors.white : theme.colorScheme.primary,
           fontSize: 13.5,
         ),
         codeblockDecoration: BoxDecoration(
-          color: isUser ? Colors.white10 : const Color(0xFFF5F5F5),
+          color: isUser ? Colors.white10 : theme.brightness == Brightness.dark ? const Color(0xFF202226) : const Color(0xFFF5F5F5),
           borderRadius: BorderRadius.circular(10),
         ),
         blockquote: TextStyle(
-          color: isUser ? Colors.white70 : AppColors.textSecondary,
+          color: isUser ? Colors.white70 : theme.colorScheme.onSurfaceVariant,
           fontSize: 14.5,
         ),
         blockquoteDecoration: const BoxDecoration(),
@@ -650,7 +651,7 @@ class _MessageContent extends StatelessWidget {
           fontSize: 14.5,
         ),
         tableBorder: TableBorder.all(
-          color: isUser ? Colors.white38 : AppColors.divider,
+          color: isUser ? Colors.white38 : theme.dividerColor,
           width: 1,
         ),
         tableHeadAlign: TextAlign.left,
@@ -948,13 +949,13 @@ class _GrokInputBarState extends State<_GrokInputBar> {
                           duration: const Duration(milliseconds: 180),
                           padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 11),
                           decoration: BoxDecoration(
-                            color: canSend && !widget.isLoading ? Colors.black : const Color(0xFFE5E5E5),
+                            color: canSend && !widget.isLoading ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.surfaceContainerHighest,
                             borderRadius: BorderRadius.circular(24),
                           ),
                           child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            Icon(Icons.arrow_upward_rounded, size: 18, color: canSend && !widget.isLoading ? Colors.white : const Color(0xFF888888)),
+                            Icon(Icons.arrow_upward_rounded, size: 18, color: canSend && !widget.isLoading ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.onSurfaceVariant),
                             const SizedBox(width: 6),
-                            Text('Envoyer', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _hasText && !widget.isLoading ? Colors.white : const Color(0xFF888888))),
+                            Text('Envoyer', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: canSend && !widget.isLoading ? Theme.of(context).colorScheme.onPrimary : Theme.of(context).colorScheme.onSurfaceVariant)),
                           ]),
                         ),
                       ),

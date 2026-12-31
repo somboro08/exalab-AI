@@ -279,14 +279,14 @@ class _ChatShellState extends ConsumerState<ChatShell> {
           ),
         ],
         Expanded(
-          child: wide && child != null
+          child: wide && widget.child != null
               ? Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 1000),
-                    child: child!,
+                    child: widget.child!,
                   ),
                 )
-              : child ?? ChatScreen(
+              : widget.child ?? ChatScreen(
                   key: ValueKey(_chatEpoch),
                   onNewChat: _newChat,
                   onOpenMenu: wide ? null : () => _scaffoldKey.currentState?.openDrawer(),

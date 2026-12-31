@@ -43,7 +43,20 @@ class _ChatShellState extends ConsumerState<ChatShell> {
   }
 
   void _newChat() {
-    ref.read(chatMessagesProvider.notifier).clearSession();
+    final user = ref.read(currentUserProvider);
+    final notifier = ref.read(chatMessagesProvider.notifier);
+    notifier.clearSession();
+    // Insert a local sidebar row synchronously; server persistence continues in background.
+    if (user != null) {
+      notifier.ensureSession(user.id);
+    }
+    setState(() => _chatEpoch++);
+    _scaffoldKey.currentState?.closeDrawer();
+  }
+
+  Future<void> _openChat(String sessionId) async {
+    await ref.read(chatMessagesProvider.notifier).loadSession(sessionId);
+    ref.read(activeSessionIdProvider.notifier).state = sessionId;
     setState(() => _chatEpoch++);
     _scaffoldKey.currentState?.closeDrawer();
   }
@@ -66,7 +79,14 @@ class _ChatShellState extends ConsumerState<ChatShell> {
     bool drawer = false,
     bool authenticated = false,
     bool compact = false,
-  }) => SafeArea(
+  }) {
+    final user = ref.watch(currentUserProvider);
+    final remoteSessions = user == null ? <Map<String, dynamic>>[] : (ref.watch(chatSessionsProvider(user.id)).asData?.value ?? <Map<String, dynamic>>[]);
+    final localSessions = user == null ? <Map<String, dynamic>>[] : ref.watch(chatSessionsCacheProvider(user.id));
+    final sessionMap = <String, Map<String, dynamic>>{};
+    for (final session in [...remoteSessions, ...localSessions]) { sessionMap[session['id'].toString()] = session; }
+    final sessions = sessionMap.values.toList()..sort((a, b) => (b['created_at'] ?? '').toString().compareTo((a['created_at'] ?? '').toString()));
+    return SafeArea(
     child: Container(
       width: drawer ? 288 : (compact ? 72 : _sidebarWidth),
       height: double.infinity,
@@ -132,17 +152,46 @@ class _ChatShellState extends ConsumerState<ChatShell> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 18),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: TextField(
+                    decoration: InputDecoration(
+                      hintText: 'Rechercher', prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                      isDense: true, filled: true, fillColor: const Color(0xFFF4F4F5),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 11),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 18),
-                  child: Text('EXALAB MATH', style: TextStyle(fontSize: 11, letterSpacing: 1.1, fontWeight: FontWeight.w700, color: Color(0xFF929292))),
+                  child: Text('VOS CLAVARDAGES', style: TextStyle(fontSize: 11, letterSpacing: 1.1, fontWeight: FontWeight.w700, color: Color(0xFF929292))),
                 ),
-                const SizedBox(height: 10),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 18),
-                  child: Text('Un agent IA dédié à la résolution claire et méthodique de tes exercices de mathématiques.', style: TextStyle(fontSize: 13, height: 1.5, color: Color(0xFF777777))),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: sessions.isEmpty
+                      ? const Center(child: Padding(padding: EdgeInsets.all(20), child: Text('Vos conversations apparaîtront ici.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF999999), fontSize: 13))))
+                      : ListView.builder(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          itemCount: sessions.length,
+                          itemBuilder: (context, index) {
+                            final session = sessions[index];
+                            final id = session['id'].toString();
+                            final title = (session['title'] ?? 'Nouveau clavardage').toString();
+                            final active = ref.watch(activeSessionIdProvider) == id;
+                            return ListTile(
+                              dense: true, visualDensity: const VisualDensity(vertical: -1),
+                              selected: active, selectedTileColor: const Color(0xFFF0F3FF),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              leading: const Icon(Icons.chat_bubble_outline_rounded, size: 18, color: Color(0xFF777777)),
+                              title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: active ? FontWeight.w600 : FontWeight.w400, color: const Color(0xFF292929))),
+                              onTap: () => _openChat(id),
+                            );
+                          },
+                        ),
                 ),
-                const Spacer(),
                 if (!authenticated)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
@@ -162,18 +211,23 @@ class _ChatShellState extends ConsumerState<ChatShell> {
                     ),
                   ),
                 const Divider(height: 1, color: Color(0xFFEEEEEE)),
-                const Padding(
-                  padding: EdgeInsets.all(16),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
                   child: Row(children: [
-                    Icon(Icons.menu_book_outlined, size: 17, color: AppColors.primary),
-                    SizedBox(width: 9),
-                    Expanded(child: Text('Méthode, rigueur et démonstration', style: TextStyle(fontSize: 12, color: Color(0xFF777777)))),
+                    CircleAvatar(radius: 19, backgroundColor: AppColors.primarySurface, child: Text(user?.email?.isNotEmpty == true ? user!.email![0].toUpperCase() : 'E', style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w700))),
+                    const SizedBox(width: 10),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(user?.userMetadata?['full_name']?.toString() ?? user?.email?.split('@').first ?? 'Invité', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                      Text(user?.email ?? 'Connectez-vous à ExaLab', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Color(0xFF888888))),
+                    ])),
+                    IconButton(tooltip: 'Profil', onPressed: authenticated ? () => context.go('/profile') : () => context.go('/auth'), icon: const Icon(Icons.more_horiz_rounded)),
                   ]),
                 ),
               ],
             ),
     ),
   );
+  }
 
   @override
   Widget build(BuildContext context) {

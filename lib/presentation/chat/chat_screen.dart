@@ -941,13 +941,18 @@ class _GrokInputBarState extends State<_GrokInputBar> {
                     maxLines: _expanded ? 12 : 5,
                     textCapitalization: TextCapitalization.sentences,
                     keyboardType: TextInputType.multiline,
-                    textInputAction: TextInputAction.newline,
+                    textInputAction: MediaQuery.sizeOf(context).width >= 1024 ? TextInputAction.send : TextInputAction.newline,
+                    onSubmitted: (_) {
+                      if (MediaQuery.sizeOf(context).width >= 1024 && !widget.isLoading) {
+                        widget.onSend();
+                      }
+                    },
                     style: TextStyle(fontSize: 16, height: 1.42, color: Theme.of(context).colorScheme.onSurface),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       hintText: 'Posez une question',
                       hintStyle: TextStyle(color: Color(0xFF929292), fontSize: 16),
                       filled: true,
-                      fillColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF292B30) : const Color(0xFFF3F4F6),
+                      fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                       hoverColor: Colors.transparent,
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,

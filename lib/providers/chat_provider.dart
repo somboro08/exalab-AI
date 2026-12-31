@@ -22,15 +22,20 @@ final chatSessionsProvider = FutureProvider.family<List<Map<String, dynamic>>, S
   return ref.read(supabaseServiceProvider).getChatSessions(userId);
 });
 
+/// Optimistic local entries appear in the sidebar immediately, before Supabase responds.
+final chatSessionsCacheProvider = StateProvider.family<List<Map<String, dynamic>>, String>((ref, userId) => []);
+
 // Messages for active session
 final chatMessagesProvider = StateNotifierProvider<ChatMessagesNotifier, List<ChatMessage>>((ref) {
   return ChatMessagesNotifier(
+    ref,
     ref.read(supabaseServiceProvider),
     ref.read(geminiServiceProvider),
   );
 });
 
 class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
+  final Ref _ref;
   final SupabaseService _supabase;
   final GeminiService _gemini;
   String? _sessionId;
@@ -39,7 +44,18 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
   Future<String>? _sessionCreation;
   int _sessionGeneration = 0;
 
-  ChatMessagesNotifier(this._supabase, this._gemini) : super([]);
+  ChatMessagesNotifier(this._ref, this._supabase, this._gemini) : super([]);
+
+  void _cacheSession(String userId, String id, String title, {bool replaceLocal = false, String? previousId}) {
+    if (userId.isEmpty) return;
+    final cache = _ref.read(chatSessionsCacheProvider(userId).notifier);
+    final entries = [..._ref.read(chatSessionsCacheProvider(userId))];
+    if (previousId != null) entries.removeWhere((item) => item['id'] == previousId);
+    entries.removeWhere((item) => item['id'] == id);
+    entries.insert(0, {'id': id, 'title': title, 'created_at': DateTime.now().toIso8601String()});
+    cache.state = entries;
+    _ref.invalidate(chatSessionsProvider(userId));
+  }
 
   bool get isLoading => _isLoading;
 
@@ -60,6 +76,7 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
     final localId = _uuid.v4();
     _sessionId = localId;
     state = [];
+    _cacheSession(userId, localId, 'Nouveau clavardage');
     final authenticatedUserId = _supabase.currentUser?.id;
     if (authenticatedUserId == null) {
       _sessionIsPersisted = false;
@@ -84,6 +101,7 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
       if (generation == _sessionGeneration) {
         _sessionId = persistedId;
         _sessionIsPersisted = true;
+        _cacheSession(userId, persistedId, 'Nouveau clavardage', previousId: localId);
       }
       return persistedId;
     } catch (e) {
@@ -111,6 +129,7 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
       _sessionIsPersisted = false;
     }
     _sessionId = id;
+    _cacheSession(authenticatedUserId ?? userId, id, title);
     state = [];
     return id;
   }
@@ -164,6 +183,7 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
           final persistedSessionId = await _supabase.createChatSession(authenticatedUserId!, title);
           _sessionId = persistedSessionId;
           _sessionIsPersisted = true;
+          _cacheSession(authenticatedUserId!, persistedSessionId, _makeChatTitle(text), previousId: localSessionId);
           state = state.map((message) => message.sessionId == localSessionId
               ? ChatMessage(
                   id: message.id,
@@ -258,6 +278,7 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
           final generatedTitle = _makeChatTitle(text);
           try {
             await _supabase.updateChatSessionTitle(activeSession, generatedTitle);
+            _cacheSession(authenticatedUserId!, activeSession, generatedTitle);
           } catch (e) {
             debugPrint('CHAT: title update failed: $e');
           }

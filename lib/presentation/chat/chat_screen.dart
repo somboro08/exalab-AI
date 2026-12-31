@@ -947,7 +947,7 @@ class _GrokInputBarState extends State<_GrokInputBar> {
                       hintText: 'Posez une question',
                       hintStyle: TextStyle(color: Color(0xFF929292), fontSize: 16),
                       filled: true,
-                      fillColor: Color(0xFFF3F4F6),
+                      fillColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF292B30) : const Color(0xFFF3F4F6),
                       hoverColor: Colors.transparent,
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,

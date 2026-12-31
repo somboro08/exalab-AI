@@ -216,6 +216,12 @@ class _ChatShellState extends ConsumerState<ChatShell> {
                       ),
                     ),
                   ),
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.settings_outlined, size: 20),
+                  title: const Text('Paramètres', style: TextStyle(fontSize: 13.5)),
+                  onTap: () { _scaffoldKey.currentState?.closeDrawer(); context.push('/settings'); },
+                ),
                 const Divider(height: 1, color: Color(0xFFEEEEEE)),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),

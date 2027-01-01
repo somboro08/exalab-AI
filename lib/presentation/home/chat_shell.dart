@@ -56,10 +56,22 @@ class _ChatShellState extends ConsumerState<ChatShell> {
   }
 
   Future<void> _openChat(String sessionId) async {
-    await ref.read(chatMessagesProvider.notifier).loadSession(sessionId);
+    // Reflect the selection immediately and close the mobile drawer before loading.
     ref.read(activeSessionIdProvider.notifier).state = sessionId;
-    setState(() => _chatEpoch++);
     _scaffoldKey.currentState?.closeDrawer();
+
+    try {
+      await ref.read(chatMessagesProvider.notifier).loadSession(sessionId);
+      if (!mounted) return;
+      setState(() => _chatEpoch++);
+    } catch (error, stack) {
+      debugPrint('CHAT: unable to open session $sessionId: $error');
+      debugPrintStack(stackTrace: stack);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Impossible de charger ce clavardage. Réessaie.')),
+      );
+    }
   }
 
   Widget _brand({bool compact = false}) => Row(

@@ -47,7 +47,7 @@ class ProfileScreen extends StatelessWidget {
             backgroundColor: theme.colorScheme.primary,
             flexibleSpace: FlexibleSpaceBar(
               background: Container(
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,

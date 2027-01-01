@@ -60,12 +60,19 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
   bool get isLoading => _isLoading;
 
   Future<void> loadSession(String sessionId) async {
-    if (_supabase.currentUser == null) return;
-    _sessionGeneration++;
+    if (_supabase.currentUser == null) {
+      throw StateError('Une session doit être connectée pour ouvrir un historique.');
+    }
+
+    // A later selection always wins, even if an earlier network request finishes last.
+    final generation = ++_sessionGeneration;
     _sessionCreation = null;
     _sessionId = sessionId;
     _sessionIsPersisted = true;
+    state = [];
+
     final messages = await _supabase.getChatMessages(sessionId);
+    if (!mounted || generation != _sessionGeneration) return;
     state = messages;
   }
 

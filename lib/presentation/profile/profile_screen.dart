@@ -268,7 +268,7 @@ class _ProfileCard extends StatelessWidget {
           child: Row(children: [
             Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 8),
-            Text(title, style: const TextStyle(
+            Text(title, style: TextStyle(
               fontSize: 12, fontWeight: FontWeight.w600,
               color: Theme.of(context).colorScheme.onSurfaceVariant, letterSpacing: 0.5,
             )),
@@ -323,7 +323,7 @@ class _SettingRow extends StatelessWidget {
           Expanded(child: Text(label, style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurface))),
           if (trailing != null) trailing!
           else if (value != null)
-            Text(value!, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary))
+            Text(value!, style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant))
           else if (onTap != null)
             Icon(Icons.chevron_right, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
         ]),

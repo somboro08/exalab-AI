@@ -2,6 +2,7 @@
 // presentation/profile/profile_screen.dart
 // ============================================================
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../core/constants/app_colors.dart';
 import '../../data/models/models.dart';
@@ -30,21 +31,27 @@ class ProfileScreen extends StatelessWidget {
         : teacherProfile?.displayName ?? 'Utilisateur';
 
     return Scaffold(
-      backgroundColor: AppColors.cream,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: CustomScrollView(
         slivers: [
           // Header
           SliverAppBar(
             expandedHeight: 200,
             pinned: true,
-            backgroundColor: AppColors.primary,
+            automaticallyImplyLeading: false,
+            leading: IconButton(
+              tooltip: 'Retour au clavardage',
+              onPressed: () => context.go('/chat'),
+              icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+            ),
+            backgroundColor: theme.colorScheme.primary,
             flexibleSpace: FlexibleSpaceBar(
               background: Container(
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [AppColors.primary, AppColors.primaryMid],
+                    colors: [theme.colorScheme.primary, theme.colorScheme.primaryContainer],
                   ),
                 ),
                 child: SafeArea(
@@ -128,7 +135,7 @@ class ProfileScreen extends StatelessWidget {
                     trailing: Switch(
                       value: true,
                       onChanged: (_) {},
-                      activeColor: AppColors.primary,
+                      activeColor: Theme.of(context).colorScheme.primary,
                     ),
                   ),
                   _SettingRow(
@@ -186,7 +193,7 @@ class ProfileScreen extends StatelessWidget {
               const SizedBox(height: 32),
               Center(
                 child: Text('ExaLab v1.0.0 — Pour l\'éducation béninoise 🇧🇯',
-                    style: theme.textTheme.bodySmall?.copyWith(color: AppColors.grey300)),
+                    style: theme.textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
               ),
               const SizedBox(height: 20),
             ])),
@@ -251,19 +258,19 @@ class _ProfileCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.divider),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
           child: Row(children: [
-            Icon(icon, size: 16, color: AppColors.primaryMid),
+            Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 8),
             Text(title, style: const TextStyle(
               fontSize: 12, fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary, letterSpacing: 0.5,
+              color: Theme.of(context).colorScheme.onSurfaceVariant, letterSpacing: 0.5,
             )),
           ]),
         ),
@@ -285,8 +292,8 @@ class _InfoRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(children: [
         SizedBox(width: 110, child: Text(label,
-            style: const TextStyle(fontSize: 13, color: AppColors.textSecondary))),
-        Expanded(child: Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500))),
+            style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant))),
+        Expanded(child: Text(value, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface))),
       ]),
     );
   }
@@ -311,14 +318,14 @@ class _SettingRow extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(children: [
-          Icon(icon, size: 18, color: AppColors.grey400),
+          Icon(icon, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
           const SizedBox(width: 12),
-          Expanded(child: Text(label, style: const TextStyle(fontSize: 14))),
+          Expanded(child: Text(label, style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurface))),
           if (trailing != null) trailing!
           else if (value != null)
             Text(value!, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary))
           else if (onTap != null)
-            const Icon(Icons.chevron_right, size: 18, color: AppColors.grey300),
+            Icon(Icons.chevron_right, size: 18, color: Theme.of(context).colorScheme.onSurfaceVariant),
         ]),
       ),
     );
